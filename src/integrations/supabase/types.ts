@@ -438,6 +438,33 @@ export type Database = {
           },
         ]
       }
+      cra_standard_units: {
+        Row: {
+          created_at: string
+          description: string
+          grade: number
+          id: string
+          standard_id: string
+          title: string
+        }
+        Insert: {
+          created_at?: string
+          description: string
+          grade: number
+          id?: string
+          standard_id: string
+          title: string
+        }
+        Update: {
+          created_at?: string
+          description?: string
+          grade?: number
+          id?: string
+          standard_id?: string
+          title?: string
+        }
+        Relationships: []
+      }
       cra_student_achievements: {
         Row: {
           achievement_id: string
