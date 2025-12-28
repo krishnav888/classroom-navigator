@@ -5,63 +5,85 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Calendar, Clock, Users, Plus, ChevronLeft, ChevronRight, ExternalLink } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import {
+  startOfMonth,
+  endOfMonth,
+  startOfWeek,
+  endOfWeek,
+  eachDayOfInterval,
+  format,
+  addMonths,
+  isSameMonth,
+  isWeekend,
+  isSameDay,
+} from 'date-fns';
 
-const weekDays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
+const weekDays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
+// Mock events with actual dates in December 2025
 const mockEvents = [
   {
     id: '1',
     title: 'Ancient Rome: Rise & Fall',
-    day: 'Monday',
-    time: '9:00 AM - 10:30 AM',
+    date: new Date(2025, 11, 1), // Dec 1
     type: 'inquiry-based',
-    strategies: ['Historical Mystery Investigation'],
-    students: 28,
+    unit: 'Unit 5: Ancient Civilizations',
   },
   {
     id: '2',
     title: 'Civil War Letters',
-    day: 'Monday',
-    time: '1:00 PM - 2:30 PM',
+    date: new Date(2025, 11, 3), // Dec 3
     type: 'primary-sources',
-    strategies: ['Letters from the Past'],
-    students: 25,
+    unit: 'Unit 6: Civil War Era',
   },
   {
     id: '3',
     title: 'American Revolution Debate',
-    day: 'Tuesday',
-    time: '10:00 AM - 11:30 AM',
+    date: new Date(2025, 11, 5), // Dec 5
     type: 'group-activity',
-    strategies: ['Historical Debate'],
-    students: 30,
+    unit: 'Unit 4: Revolution',
   },
   {
     id: '4',
     title: 'Westward Expansion',
-    day: 'Wednesday',
-    time: '9:00 AM - 10:00 AM',
+    date: new Date(2025, 11, 8), // Dec 8
     type: 'chronological-thinking',
-    strategies: ['Migration Mapping'],
-    students: 27,
+    unit: 'Unit 7: Expansion',
   },
   {
     id: '5',
     title: 'Document Analysis',
-    day: 'Thursday',
-    time: '11:00 AM - 12:00 PM',
+    date: new Date(2025, 11, 10), // Dec 10
     type: 'close-reading',
-    strategies: ['Document Detective'],
-    students: 26,
+    unit: 'Unit 5: Ancient Civilizations',
   },
   {
     id: '6',
     title: 'Geography & Power',
-    day: 'Friday',
-    time: '9:30 AM - 10:30 AM',
+    date: new Date(2025, 11, 12), // Dec 12
     type: 'cross-disciplinary',
-    strategies: ['Geography & Power'],
-    students: 28,
+    unit: 'Unit 8: Geography',
+  },
+  {
+    id: '7',
+    title: 'Industrial Revolution',
+    date: new Date(2025, 11, 15), // Dec 15
+    type: 'inquiry-based',
+    unit: 'Unit 9: Industrialization',
+  },
+  {
+    id: '8',
+    title: 'Primary Source Workshop',
+    date: new Date(2025, 11, 17), // Dec 17
+    type: 'primary-sources',
+    unit: 'Unit 6: Civil War Era',
+  },
+  {
+    id: '9',
+    title: 'Constitutional Debate',
+    date: new Date(2025, 11, 19), // Dec 19
+    type: 'group-activity',
+    unit: 'Unit 4: Revolution',
   },
 ];
 
@@ -74,13 +96,25 @@ const typeColors: Record<string, string> = {
   'cross-disciplinary': 'bg-sage/20 border-sage/40 text-sage',
 };
 
-const TeachingPlan = () => {
-  const [currentWeek, setCurrentWeek] = useState(0);
+const PacingCalendar = () => {
+  const [currentMonth, setCurrentMonth] = useState(new Date(2025, 11, 1)); // December 2025
+
+  // Generate all days for the calendar grid (including padding days from prev/next months)
+  const monthStart = startOfMonth(currentMonth);
+  const monthEnd = endOfMonth(currentMonth);
+  const calendarStart = startOfWeek(monthStart);
+  const calendarEnd = endOfWeek(monthEnd);
+
+  const calendarDays = eachDayOfInterval({ start: calendarStart, end: calendarEnd });
+
+  const getEventsForDay = (day: Date) => {
+    return mockEvents.filter((event) => isSameDay(event.date, day));
+  };
 
   return (
     <MainLayout 
-      title="Teaching Plan" 
-      subtitle="Plan and organize your weekly lessons with engagement strategies"
+      title="Pacing Calendar" 
+      subtitle="Plan and organize your monthly lessons with engagement strategies"
     >
       {/* Calendar Integration Banner */}
       <Card variant="strategy" className="mb-6 border-gold/50">
@@ -103,16 +137,24 @@ const TeachingPlan = () => {
         </CardContent>
       </Card>
 
-      {/* Week Navigation */}
+      {/* Month Navigation */}
       <div className="flex items-center justify-between mb-6">
         <div className="flex items-center gap-3">
-          <Button variant="parchment" size="icon" onClick={() => setCurrentWeek(w => w - 1)}>
+          <Button 
+            variant="parchment" 
+            size="icon" 
+            onClick={() => setCurrentMonth(addMonths(currentMonth, -1))}
+          >
             <ChevronLeft className="h-4 w-4" />
           </Button>
-          <h2 className="font-serif text-lg font-bold">
-            Week of January {13 + currentWeek * 7}, 2025
+          <h2 className="font-serif text-lg font-bold min-w-[180px] text-center">
+            {format(currentMonth, 'MMMM yyyy')}
           </h2>
-          <Button variant="parchment" size="icon" onClick={() => setCurrentWeek(w => w + 1)}>
+          <Button 
+            variant="parchment" 
+            size="icon" 
+            onClick={() => setCurrentMonth(addMonths(currentMonth, 1))}
+          >
             <ChevronRight className="h-4 w-4" />
           </Button>
         </div>
@@ -122,50 +164,72 @@ const TeachingPlan = () => {
         </Button>
       </div>
 
-      {/* Weekly Calendar Grid */}
-      <div className="grid gap-4 md:grid-cols-5">
-        {weekDays.map((day, dayIndex) => {
-          const dayEvents = mockEvents.filter(e => e.day === day);
-          return (
-            <div key={day} className="animate-slide-up" style={{ animationDelay: `${dayIndex * 50}ms` }}>
-              <Card variant="parchment" className="h-full">
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-base font-medium">{day}</CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-3">
-                  {dayEvents.map((event) => (
-                    <div
-                      key={event.id}
-                      className={cn(
-                        "p-3 rounded-lg border-2 cursor-pointer transition-all hover:shadow-soft",
-                        typeColors[event.type]
-                      )}
-                    >
-                      <h4 className="font-medium text-sm text-foreground">{event.title}</h4>
-                      <div className="flex items-center gap-2 mt-2 text-xs text-muted-foreground">
-                        <Clock className="h-3 w-3" />
-                        {event.time}
-                      </div>
-                      <div className="flex items-center gap-2 mt-1 text-xs text-muted-foreground">
-                        <Users className="h-3 w-3" />
-                        {event.students} students
-                      </div>
-                      <Badge variant="outline" className="mt-2 text-xs">
-                        {event.strategies[0]}
-                      </Badge>
-                    </div>
-                  ))}
-                  {dayEvents.length === 0 && (
-                    <div className="h-24 flex items-center justify-center border-2 border-dashed border-border rounded-lg">
-                      <p className="text-sm text-muted-foreground">No lessons</p>
+      {/* Monthly Calendar Grid */}
+      <Card variant="parchment" className="overflow-hidden">
+        <CardContent className="p-0">
+          {/* Weekday Headers */}
+          <div className="grid grid-cols-7 border-b border-border">
+            {weekDays.map((day) => (
+              <div
+                key={day}
+                className="py-3 text-center text-sm font-medium text-muted-foreground border-r border-border last:border-r-0"
+              >
+                {day}
+              </div>
+            ))}
+          </div>
+
+          {/* Calendar Days Grid */}
+          <div className="grid grid-cols-7">
+            {calendarDays.map((day, index) => {
+              const dayEvents = getEventsForDay(day);
+              const isCurrentMonth = isSameMonth(day, currentMonth);
+              const isWeekendDay = isWeekend(day);
+
+              return (
+                <div
+                  key={day.toISOString()}
+                  className={cn(
+                    "min-h-[120px] p-2 border-r border-b border-border last:border-r-0",
+                    "[&:nth-child(7n)]:border-r-0",
+                    !isCurrentMonth && "bg-muted/30",
+                    isWeekendDay && isCurrentMonth && "bg-muted/10"
+                  )}
+                >
+                  {/* Day Number */}
+                  <div
+                    className={cn(
+                      "text-sm font-medium mb-1",
+                      !isCurrentMonth && "text-muted-foreground/50",
+                      isCurrentMonth && "text-foreground"
+                    )}
+                  >
+                    {format(day, 'd')}
+                  </div>
+
+                  {/* Events/Units for the day */}
+                  {isCurrentMonth && !isWeekendDay && dayEvents.length > 0 && (
+                    <div className="space-y-1">
+                      {dayEvents.map((event) => (
+                        <div
+                          key={event.id}
+                          className={cn(
+                            "p-1.5 rounded text-xs cursor-pointer transition-all hover:shadow-soft border",
+                            typeColors[event.type]
+                          )}
+                        >
+                          <p className="font-medium text-foreground truncate">{event.unit}</p>
+                          <p className="text-muted-foreground truncate">{event.title}</p>
+                        </div>
+                      ))}
                     </div>
                   )}
-                </CardContent>
-              </Card>
-            </div>
-          );
-        })}
-      </div>
+                </div>
+              );
+            })}
+          </div>
+        </CardContent>
+      </Card>
 
       {/* Struggling Students Alert */}
       <Card variant="elevated" className="mt-6">
@@ -201,4 +265,4 @@ const TeachingPlan = () => {
   );
 };
 
-export default TeachingPlan;
+export default PacingCalendar;
