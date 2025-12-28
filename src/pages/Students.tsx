@@ -1,13 +1,12 @@
-import { useState } from 'react';
+import { useState, useCallback } from 'react';
 import { MainLayout } from '@/components/layout/MainLayout';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { mockStudents } from '@/data/mockStudents';
-import { Student } from '@/types';
 import { Search, Plus, Users, AlertCircle } from 'lucide-react';
 import { StudentQuartileChart } from '@/components/students/StudentQuartileChart';
 import { cn } from '@/lib/utils';
@@ -30,6 +29,7 @@ const Students = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [gradeFilter, setGradeFilter] = useState<string>('all');
   const [performanceFilter, setPerformanceFilter] = useState<string>('all');
+  const [highlightedStudentId, setHighlightedStudentId] = useState<string | null>(null);
 
   const filteredStudents = mockStudents.filter((student) => {
     const matchesSearch = student.name.toLowerCase().includes(searchQuery.toLowerCase());
@@ -37,6 +37,15 @@ const Students = () => {
     const matchesPerformance = performanceFilter === 'all' || student.performanceLevel === performanceFilter;
     return matchesSearch && matchesGrade && matchesPerformance;
   });
+
+  const handleStudentClick = useCallback((studentId: string) => {
+    const element = document.getElementById(`student-card-${studentId}`);
+    if (element) {
+      element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      setHighlightedStudentId(studentId);
+      setTimeout(() => setHighlightedStudentId(null), 2000);
+    }
+  }, []);
 
   return (
     <MainLayout title="Students" subtitle="Manage and track student progress">
@@ -84,38 +93,20 @@ const Students = () => {
         </div>
       </div>
 
-      {/* Summary Cards */}
-      <div className="grid gap-4 md:grid-cols-4 mb-6">
-        {(['struggling', 'developing', 'proficient', 'advanced'] as const).map((level) => {
-          const count = mockStudents.filter(s => s.performanceLevel === level).length;
-          return (
-            <Card key={level} variant="elevated" className="cursor-pointer hover:shadow-medium transition-shadow">
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm text-muted-foreground capitalize">{level}</p>
-                    <p className="text-2xl font-bold font-serif">{count}</p>
-                  </div>
-                  <Badge variant="outline" className={cn("text-xs border", performanceColors[level])}>
-                    {Math.round((count / mockStudents.length) * 100)}%
-                  </Badge>
-                </div>
-              </CardContent>
-            </Card>
-          );
-        })}
-      </div>
-
-      {/* Quartile Bands Chart */}
-      <StudentQuartileChart students={filteredStudents} />
+      {/* Quartile Bands Chart with Summary */}
+      <StudentQuartileChart students={filteredStudents} onStudentClick={handleStudentClick} />
 
       {/* Students Grid */}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         {filteredStudents.map((student, index) => (
           <Card
             key={student.id}
+            id={`student-card-${student.id}`}
             variant="strategy"
-            className="cursor-pointer animate-slide-up"
+            className={cn(
+              'cursor-pointer animate-slide-up transition-all duration-300',
+              highlightedStudentId === student.id && 'ring-2 ring-gold shadow-lg animate-highlight-pulse'
+            )}
             style={{ animationDelay: `${index * 50}ms` }}
           >
             <CardContent className="p-5">
