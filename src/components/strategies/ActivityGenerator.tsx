@@ -5,15 +5,15 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Sparkles, Wand2, Loader2 } from 'lucide-react';
-import { engagementStrategies } from '@/data/strategies';
 import { EngagementStrategy, LearningStyle } from '@/types';
 import { StrategyCard } from './StrategyCard';
 
 interface ActivityGeneratorProps {
+  strategies?: EngagementStrategy[];
   onGenerate?: (strategy: EngagementStrategy) => void;
 }
 
-export function ActivityGenerator({ onGenerate }: ActivityGeneratorProps) {
+export function ActivityGenerator({ strategies = [], onGenerate }: ActivityGeneratorProps) {
   const [topic, setTopic] = useState('');
   const [learningStyle, setLearningStyle] = useState<LearningStyle | ''>('');
   const [duration, setDuration] = useState<string>('');
@@ -21,13 +21,13 @@ export function ActivityGenerator({ onGenerate }: ActivityGeneratorProps) {
   const [generatedStrategy, setGeneratedStrategy] = useState<EngagementStrategy | null>(null);
 
   const handleGenerate = () => {
-    if (!topic) return;
+    if (!topic || strategies.length === 0) return;
     
     setIsGenerating(true);
     
     // Simulate AI generation by filtering and randomly selecting
     setTimeout(() => {
-      let candidates = [...engagementStrategies];
+      let candidates = [...strategies];
       
       if (learningStyle) {
         candidates = candidates.filter(s => 
@@ -41,7 +41,7 @@ export function ActivityGenerator({ onGenerate }: ActivityGeneratorProps) {
       }
       
       if (candidates.length === 0) {
-        candidates = engagementStrategies;
+        candidates = strategies;
       }
       
       const selected = candidates[Math.floor(Math.random() * candidates.length)];
@@ -116,7 +116,7 @@ export function ActivityGenerator({ onGenerate }: ActivityGeneratorProps) {
           variant="gold"
           size="lg"
           onClick={handleGenerate}
-          disabled={!topic || isGenerating}
+          disabled={!topic || isGenerating || strategies.length === 0}
           className="w-full md:w-auto"
         >
           {isGenerating ? (
