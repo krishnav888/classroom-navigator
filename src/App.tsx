@@ -6,7 +6,7 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 import Index from "./pages/Index";
 import Students from "./pages/Students";
 import Strategies from "./pages/Strategies";
-import TeachingPlan from "./pages/TeachingPlan";
+import PacingCalendar from "./pages/PacingCalendar";
 import Gamification from "./pages/Gamification";
 import Resources from "./pages/Resources";
 import NotFound from "./pages/NotFound";
@@ -23,7 +23,7 @@ const App = () => (
           <Route path="/" element={<Index />} />
           <Route path="/students" element={<Students />} />
           <Route path="/strategies" element={<Strategies />} />
-          <Route path="/teaching-plan" element={<TeachingPlan />} />
+          <Route path="/pacing-calendar" element={<PacingCalendar />} />
           <Route path="/gamification" element={<Gamification />} />
           <Route path="/resources" element={<Resources />} />
           <Route path="*" element={<NotFound />} />
