@@ -34,10 +34,10 @@ interface AddLessonDialogProps {
   onAddLesson: (unit: CaliforniaStandard, startDate: Date, endDate: Date) => void;
 }
 
-type DialogStep = 'select-unit' | 'select-dates';
+type DialogStep = 'select-grade' | 'select-unit' | 'select-dates';
 
 export function AddLessonDialog({ open, onOpenChange, onAddLesson }: AddLessonDialogProps) {
-  const [step, setStep] = useState<DialogStep>('select-unit');
+  const [step, setStep] = useState<DialogStep>('select-grade');
   const [selectedUnit, setSelectedUnit] = useState<CaliforniaStandard | null>(null);
   const [startDate, setStartDate] = useState<Date | undefined>(undefined);
   const [endDate, setEndDate] = useState<Date | undefined>(undefined);
@@ -59,10 +59,14 @@ export function AddLessonDialog({ open, onOpenChange, onAddLesson }: AddLessonDi
         description: s.description,
       }));
     },
-    enabled: open,
+    enabled: open && step === 'select-unit',
   });
 
   const filteredStandards = standards.filter((s) => s.grade === Number(selectedGrade));
+
+  const handleGradeContinue = () => {
+    setStep('select-unit');
+  };
 
   const handleUnitSelect = (unit: CaliforniaStandard) => {
     setSelectedUnit(unit);
@@ -73,7 +77,7 @@ export function AddLessonDialog({ open, onOpenChange, onAddLesson }: AddLessonDi
     if (selectedUnit && startDate && endDate) {
       onAddLesson(selectedUnit, startDate, endDate);
       // Reset state
-      setStep('select-unit');
+      setStep('select-grade');
       setSelectedUnit(null);
       setStartDate(undefined);
       setEndDate(undefined);
@@ -84,7 +88,7 @@ export function AddLessonDialog({ open, onOpenChange, onAddLesson }: AddLessonDi
   const handleClose = (open: boolean) => {
     if (!open) {
       // Reset state when closing
-      setStep('select-unit');
+      setStep('select-grade');
       setSelectedUnit(null);
       setStartDate(undefined);
       setEndDate(undefined);
@@ -93,13 +97,54 @@ export function AddLessonDialog({ open, onOpenChange, onAddLesson }: AddLessonDi
   };
 
   const handleBack = () => {
-    setStep('select-unit');
-    setSelectedUnit(null);
+    if (step === 'select-unit') {
+      setStep('select-grade');
+    } else if (step === 'select-dates') {
+      setStep('select-unit');
+      setSelectedUnit(null);
+    }
   };
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
       <DialogContent className="sm:max-w-lg max-h-[85vh]">
+        {step === 'select-grade' && (
+          <>
+            <DialogHeader>
+              <DialogTitle className="font-serif flex items-center gap-2">
+                <BookOpen className="h-5 w-5 text-gold" />
+                Select a Grade
+              </DialogTitle>
+              <DialogDescription>
+                Choose a grade level to view California History-Social Science standards
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="py-4 space-y-6">
+              <div>
+                <label className="text-sm font-medium mb-2 block">Grade Level</label>
+                <Select value={selectedGrade} onValueChange={setSelectedGrade}>
+                  <SelectTrigger className="w-full bg-background">
+                    <SelectValue placeholder="Select grade" />
+                  </SelectTrigger>
+                  <SelectContent className="bg-background z-50">
+                    <SelectItem value="7">Grade 7 — World History: Medieval and Early Modern Times</SelectItem>
+                    <SelectItem value="8">Grade 8 — U.S. History: Growth and Conflict</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <Button 
+                variant="gold" 
+                onClick={handleGradeContinue}
+                className="w-full"
+              >
+                Continue
+              </Button>
+            </div>
+          </>
+        )}
+
         {step === 'select-unit' && (
           <>
             <DialogHeader>
@@ -108,23 +153,9 @@ export function AddLessonDialog({ open, onOpenChange, onAddLesson }: AddLessonDi
                 Select a Unit
               </DialogTitle>
               <DialogDescription>
-                Choose a California History-Social Science standard unit
+                Choose a standard unit for Grade {selectedGrade}
               </DialogDescription>
             </DialogHeader>
-
-            {/* Grade Filter */}
-            <div className="mb-4">
-              <label className="text-sm font-medium mb-2 block">Select Grade</label>
-              <Select value={selectedGrade} onValueChange={setSelectedGrade}>
-                <SelectTrigger className="w-full bg-background">
-                  <SelectValue placeholder="Select grade" />
-                </SelectTrigger>
-                <SelectContent className="bg-background z-50">
-                  <SelectItem value="7">Grade 7 — World History: Medieval and Early Modern Times</SelectItem>
-                  <SelectItem value="8">Grade 8 — U.S. History: Growth and Conflict</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
 
             <ScrollArea className="h-[350px] pr-4">
               {isLoading ? (
@@ -132,49 +163,54 @@ export function AddLessonDialog({ open, onOpenChange, onAddLesson }: AddLessonDi
                   <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
                 </div>
               ) : (
-              <div className="space-y-2">
-                {filteredStandards.length === 0 ? (
-                  <p className="text-muted-foreground text-center py-8">No standards found for this grade.</p>
-                ) : (
-                  filteredStandards.map((standard) => (
-                    <button
-                      key={standard.id}
-                      onClick={() => handleUnitSelect(standard)}
-                      className={cn(
-                        "w-full text-left p-3 rounded-lg border border-border transition-all group",
-                        selectedGrade === '7' 
-                          ? "hover:border-gold/50 hover:bg-gold/5" 
-                          : "hover:border-navy/50 hover:bg-navy/5"
-                      )}
-                    >
-                      <div className="flex items-start gap-3">
-                        <span className={cn(
-                          "text-sm font-medium px-2 py-0.5 rounded",
+                <div className="space-y-2">
+                  {filteredStandards.length === 0 ? (
+                    <p className="text-muted-foreground text-center py-8">No standards found for this grade.</p>
+                  ) : (
+                    filteredStandards.map((standard) => (
+                      <button
+                        key={standard.id}
+                        onClick={() => handleUnitSelect(standard)}
+                        className={cn(
+                          "w-full text-left p-3 rounded-lg border border-border transition-all group",
                           selectedGrade === '7' 
-                            ? "text-gold bg-gold/10" 
-                            : "text-navy bg-navy/10"
-                        )}>
-                          {standard.id}
-                        </span>
-                        <div className="flex-1">
-                          <p className={cn(
-                            "font-medium transition-colors",
-                            selectedGrade === '7' ? "group-hover:text-gold" : "group-hover:text-navy"
+                            ? "hover:border-gold/50 hover:bg-gold/5" 
+                            : "hover:border-navy/50 hover:bg-navy/5"
+                        )}
+                      >
+                        <div className="flex items-start gap-3">
+                          <span className={cn(
+                            "text-sm font-medium px-2 py-0.5 rounded",
+                            selectedGrade === '7' 
+                              ? "text-gold bg-gold/10" 
+                              : "text-navy bg-navy/10"
                           )}>
-                            {standard.title}
-                          </p>
-                          <p className="text-sm text-muted-foreground mt-0.5 line-clamp-2">
-                            {standard.description}
-                          </p>
+                            {standard.id}
+                          </span>
+                          <div className="flex-1">
+                            <p className={cn(
+                              "font-medium transition-colors",
+                              selectedGrade === '7' ? "group-hover:text-gold" : "group-hover:text-navy"
+                            )}>
+                              {standard.title}
+                            </p>
+                            <p className="text-sm text-muted-foreground mt-0.5 line-clamp-2">
+                              {standard.description}
+                            </p>
+                          </div>
                         </div>
-                      </div>
-                    </button>
-                  ))
-                )}
-              </div>
-
+                      </button>
+                    ))
+                  )}
+                </div>
               )}
             </ScrollArea>
+
+            <div className="pt-4">
+              <Button variant="outline" onClick={handleBack} className="w-full">
+                Back to Grade Selection
+              </Button>
+            </div>
           </>
         )}
 
