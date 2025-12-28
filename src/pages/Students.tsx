@@ -1,5 +1,5 @@
 import { useState, useCallback } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { MainLayout } from '@/components/layout/MainLayout';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -8,9 +8,11 @@ import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { supabase } from '@/integrations/supabase/client';
-import { Search, Plus, Users, AlertCircle, Loader2 } from 'lucide-react';
+import { Search, Plus, Users, AlertCircle, Loader2, Pencil } from 'lucide-react';
 import { StudentQuartileChart } from '@/components/students/StudentQuartileChart';
+import { StudentFormDialog } from '@/components/students/StudentFormDialog';
 import { cn } from '@/lib/utils';
+import { toast } from 'sonner';
 import type { Student } from '@/types';
 
 const performanceColors = {
@@ -28,10 +30,13 @@ const learningStyleLabels = {
 };
 
 const Students = () => {
+  const queryClient = useQueryClient();
   const [searchQuery, setSearchQuery] = useState('');
   const [gradeFilter, setGradeFilter] = useState<string>('all');
   const [performanceFilter, setPerformanceFilter] = useState<string>('all');
   const [highlightedStudentId, setHighlightedStudentId] = useState<string | null>(null);
+  const [isFormOpen, setIsFormOpen] = useState(false);
+  const [editingStudent, setEditingStudent] = useState<Student | null>(null);
 
   const { data: students = [], isLoading } = useQuery({
     queryKey: ['students'],
@@ -52,6 +57,72 @@ const Students = () => {
       }));
     },
   });
+
+  const createMutation = useMutation({
+    mutationFn: async (data: Omit<Student, 'id'>) => {
+      const { error } = await supabase.from('cra_students').insert({
+        name: data.name,
+        grade: data.grade,
+        learning_styles: data.learningStyles,
+        performance_level: data.performanceLevel,
+        engagement_score: data.engagementScore,
+        notes: data.notes || null,
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['students'] });
+      toast.success('Student added successfully');
+      setIsFormOpen(false);
+    },
+    onError: () => {
+      toast.error('Failed to add student');
+    },
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: async (data: Student) => {
+      const { error } = await supabase
+        .from('cra_students')
+        .update({
+          name: data.name,
+          grade: data.grade,
+          learning_styles: data.learningStyles,
+          performance_level: data.performanceLevel,
+          engagement_score: data.engagementScore,
+          notes: data.notes || null,
+        })
+        .eq('id', data.id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['students'] });
+      toast.success('Student updated successfully');
+      setIsFormOpen(false);
+      setEditingStudent(null);
+    },
+    onError: () => {
+      toast.error('Failed to update student');
+    },
+  });
+
+  const handleSave = (data: Omit<Student, 'id'> & { id?: string }) => {
+    if (data.id) {
+      updateMutation.mutate(data as Student);
+    } else {
+      createMutation.mutate(data);
+    }
+  };
+
+  const handleAddClick = () => {
+    setEditingStudent(null);
+    setIsFormOpen(true);
+  };
+
+  const handleEditClick = (student: Student) => {
+    setEditingStudent(student);
+    setIsFormOpen(true);
+  };
 
   const filteredStudents = students.filter((student) => {
     const matchesSearch = student.name.toLowerCase().includes(searchQuery.toLowerCase());
@@ -118,7 +189,7 @@ const Students = () => {
             </SelectContent>
           </Select>
 
-          <Button variant="gold">
+          <Button variant="gold" onClick={handleAddClick}>
             <Plus className="h-4 w-4 mr-2" />
             Add Student
           </Button>
@@ -136,10 +207,11 @@ const Students = () => {
             id={`student-card-${student.id}`}
             variant="strategy"
             className={cn(
-              'cursor-pointer animate-slide-up transition-all duration-300',
+              'cursor-pointer animate-slide-up transition-all duration-300 group',
               highlightedStudentId === student.id && 'ring-2 ring-gold shadow-lg animate-highlight-pulse'
             )}
             style={{ animationDelay: `${index * 50}ms` }}
+            onClick={() => handleEditClick(student)}
           >
             <CardContent className="p-5">
               <div className="flex items-start gap-4">
@@ -153,6 +225,7 @@ const Students = () => {
                     {student.performanceLevel === 'struggling' && (
                       <AlertCircle className="h-4 w-4 text-destructive" />
                     )}
+                    <Pencil className="h-3.5 w-3.5 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity ml-auto" />
                   </div>
                   
                   <div className="flex items-center gap-2 mb-3">
@@ -199,6 +272,14 @@ const Students = () => {
           <p className="text-muted-foreground">Try adjusting your filters</p>
         </div>
       )}
+
+      <StudentFormDialog
+        open={isFormOpen}
+        onOpenChange={setIsFormOpen}
+        student={editingStudent}
+        onSave={handleSave}
+        isLoading={createMutation.isPending || updateMutation.isPending}
+      />
     </MainLayout>
   );
 };
