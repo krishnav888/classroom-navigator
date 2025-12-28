@@ -6,6 +6,13 @@ import { Badge } from '@/components/ui/badge';
 import { Calendar, Clock, Users, Plus, ChevronLeft, ChevronRight, ExternalLink } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from '@/components/ui/dialog';
+import {
   startOfMonth,
   endOfMonth,
   startOfWeek,
@@ -98,6 +105,7 @@ const typeColors: Record<string, string> = {
 
 const PacingCalendar = () => {
   const [currentMonth, setCurrentMonth] = useState(new Date(2025, 11, 1)); // December 2025
+  const [selectedEvent, setSelectedEvent] = useState<typeof mockEvents[0] | null>(null);
 
   // Generate all days for the calendar grid (including padding days from prev/next months)
   const monthStart = startOfMonth(currentMonth);
@@ -213,8 +221,9 @@ const PacingCalendar = () => {
                       {dayEvents.map((event) => (
                         <div
                           key={event.id}
+                          onClick={() => setSelectedEvent(event)}
                           className={cn(
-                            "p-1.5 rounded text-xs cursor-pointer transition-all hover:shadow-soft border",
+                            "p-1.5 rounded text-xs cursor-pointer transition-all hover:shadow-soft hover:scale-[1.02] border",
                             typeColors[event.type]
                           )}
                         >
@@ -261,6 +270,40 @@ const PacingCalendar = () => {
           </div>
         </CardContent>
       </Card>
+
+      {/* Event Detail Modal */}
+      <Dialog open={!!selectedEvent} onOpenChange={(open) => !open && setSelectedEvent(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="font-serif">{selectedEvent?.title}</DialogTitle>
+            <DialogDescription>{selectedEvent?.unit}</DialogDescription>
+          </DialogHeader>
+          
+          {selectedEvent && (
+            <div className="space-y-4 pt-2">
+              <div className="flex items-center gap-2 text-sm">
+                <Calendar className="h-4 w-4 text-muted-foreground" />
+                <span>{format(selectedEvent.date, 'EEEE, MMMM d, yyyy')}</span>
+              </div>
+              
+              <div className="flex items-center gap-2">
+                <span className="text-sm text-muted-foreground">Strategy Type:</span>
+                <Badge 
+                  variant="outline" 
+                  className={cn("capitalize", typeColors[selectedEvent.type])}
+                >
+                  {selectedEvent.type.replace('-', ' ')}
+                </Badge>
+              </div>
+              
+              <div className="flex gap-2 pt-4">
+                <Button variant="gold" className="flex-1">Edit Lesson</Button>
+                <Button variant="outline" className="flex-1">View Details</Button>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </MainLayout>
   );
 };
