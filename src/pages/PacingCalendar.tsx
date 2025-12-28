@@ -7,14 +7,6 @@ import { Badge } from '@/components/ui/badge';
 import { Calendar, Clock, Users, Plus, ChevronLeft, ChevronRight, ExternalLink, Loader2, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
-} from '@/components/ui/dialog';
-import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -39,9 +31,12 @@ import {
   parseISO,
 } from 'date-fns';
 import { AddLessonDialog } from '@/components/calendar/AddLessonDialog';
+import { ActivityDetailModal, CalendarActivity, quartileConfig, quartileOrder } from '@/components/calendar/ActivityDetailModal';
+import { EditActivityDialog } from '@/components/calendar/EditActivityDialog';
 import { CaliforniaStandard } from '@/data/californiaStandards';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
+import { generateActivitiesForEvent } from '@/lib/activityGenerator';
 
 const weekDays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -60,6 +55,7 @@ interface CalendarEvent {
   date: Date;
   type: string;
   unit: string;
+  activities: CalendarActivity[];
 }
 
 const PacingCalendar = () => {
@@ -67,47 +63,136 @@ const PacingCalendar = () => {
   const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(null);
   const [isAddLessonOpen, setIsAddLessonOpen] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const [isActivityModalOpen, setIsActivityModalOpen] = useState(false);
+  const [editingActivity, setEditingActivity] = useState<CalendarActivity | null>(null);
   
   const queryClient = useQueryClient();
 
-  // Fetch calendar events from Supabase
+  // Fetch calendar events with activities from Supabase
   const { data: calendarEvents = [], isLoading } = useQuery({
     queryKey: ['pacing-calendar-events'],
     queryFn: async () => {
-      const { data, error } = await supabase
+      // Fetch events
+      const { data: events, error: eventsError } = await supabase
         .from('cra_pacing_calendar')
         .select('id, title, event_date, strategy_type, unit, topic')
         .order('event_date', { ascending: true });
 
-      if (error) throw error;
+      if (eventsError) throw eventsError;
 
-      return data.map((event) => ({
+      // Fetch all activities
+      const { data: activities, error: activitiesError } = await supabase
+        .from('cra_calendar_activities')
+        .select('*');
+
+      if (activitiesError) throw activitiesError;
+
+      // Map activities to events
+      return events.map((event) => ({
         id: event.id,
         title: event.title,
         date: parseISO(event.event_date),
         type: event.strategy_type || 'inquiry-based',
         unit: event.unit || event.topic,
+        activities: activities
+          .filter((a) => a.calendar_event_id === event.id)
+          .map((a) => ({
+            id: a.id,
+            calendar_event_id: a.calendar_event_id,
+            quartile: a.quartile as CalendarActivity['quartile'],
+            title: a.title,
+            description: a.description,
+            learning_styles: a.learning_styles || [],
+            duration: a.duration,
+            materials: a.materials || [],
+            instructions: a.instructions || [],
+          })),
       }));
     },
   });
 
-  // Mutation for creating new lessons
+  // Mutation for creating new lessons with activities
   const createLessonMutation = useMutation({
     mutationFn: async (events: Array<{ title: string; event_date: string; topic: string; unit: string; strategy_type: string }>) => {
-      const { data, error } = await supabase
+      // Insert calendar events
+      const { data: createdEvents, error: eventsError } = await supabase
         .from('cra_pacing_calendar')
         .insert(events)
         .select();
 
-      if (error) throw error;
-      return data;
+      if (eventsError) throw eventsError;
+
+      // Generate and insert activities for each event
+      const allActivities: Array<{
+        calendar_event_id: string;
+        quartile: string;
+        title: string;
+        description: string;
+        learning_styles: string[];
+        duration: number;
+        materials: string[];
+        instructions: string[];
+      }> = [];
+
+      for (const event of createdEvents) {
+        const generatedActivities = generateActivitiesForEvent(event.id, event.topic);
+        allActivities.push(
+          ...generatedActivities.map((activity) => ({
+            calendar_event_id: event.id,
+            quartile: activity.quartile,
+            title: activity.title,
+            description: activity.description,
+            learning_styles: activity.learning_styles,
+            duration: activity.duration,
+            materials: activity.materials,
+            instructions: activity.instructions,
+          }))
+        );
+      }
+
+      if (allActivities.length > 0) {
+        const { error: activitiesError } = await supabase
+          .from('cra_calendar_activities')
+          .insert(allActivities);
+
+        if (activitiesError) throw activitiesError;
+      }
+
+      return createdEvents;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['pacing-calendar-events'] });
-      toast.success('Lessons added to calendar!');
+      toast.success('Lessons and activities added to calendar!');
     },
     onError: (error) => {
       toast.error('Failed to add lessons: ' + error.message);
+    },
+  });
+
+  // Mutation for updating an activity
+  const updateActivityMutation = useMutation({
+    mutationFn: async (activity: CalendarActivity) => {
+      const { error } = await supabase
+        .from('cra_calendar_activities')
+        .update({
+          title: activity.title,
+          description: activity.description,
+          duration: activity.duration,
+          learning_styles: activity.learning_styles,
+          materials: activity.materials,
+          instructions: activity.instructions,
+        })
+        .eq('id', activity.id);
+
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['pacing-calendar-events'] });
+      toast.success('Activity updated!');
+      setEditingActivity(null);
+    },
+    onError: (error) => {
+      toast.error('Failed to update activity: ' + error.message);
     },
   });
 
@@ -126,6 +211,7 @@ const PacingCalendar = () => {
       toast.success('Lesson deleted from calendar');
       setSelectedEvent(null);
       setIsDeleteDialogOpen(false);
+      setIsActivityModalOpen(false);
     },
     onError: (error) => {
       toast.error('Failed to delete lesson: ' + error.message);
@@ -147,6 +233,7 @@ const PacingCalendar = () => {
       toast.success('All lessons for this unit deleted from calendar');
       setSelectedEvent(null);
       setIsDeleteDialogOpen(false);
+      setIsActivityModalOpen(false);
     },
     onError: (error) => {
       toast.error('Failed to delete unit lessons: ' + error.message);
@@ -163,6 +250,19 @@ const PacingCalendar = () => {
     if (selectedEvent) {
       deleteUnitMutation.mutate(selectedEvent.unit);
     }
+  };
+
+  const handleEventClick = (event: CalendarEvent) => {
+    setSelectedEvent(event);
+    setIsActivityModalOpen(true);
+  };
+
+  const handleEditActivity = (activity: CalendarActivity) => {
+    setEditingActivity(activity);
+  };
+
+  const handleSaveActivity = (activity: CalendarActivity) => {
+    updateActivityMutation.mutate(activity);
   };
 
   // Count events in the same unit as the selected event
@@ -315,14 +415,32 @@ const PacingCalendar = () => {
                         {dayEvents.map((event) => (
                           <div
                             key={event.id}
-                            onClick={() => setSelectedEvent(event)}
+                            onClick={() => handleEventClick(event)}
                             className={cn(
                               "p-1.5 rounded text-xs cursor-pointer transition-all hover:shadow-soft hover:scale-[1.02] border",
                               typeColors[event.type] || typeColors['inquiry-based']
                             )}
                           >
                             <p className="font-medium text-foreground truncate">{event.unit}</p>
-                            <p className="text-muted-foreground truncate">{event.title}</p>
+                            {/* Activity Indicators */}
+                            {event.activities.length > 0 && (
+                              <div className="flex gap-1 mt-1">
+                                {quartileOrder.map((quartile) => {
+                                  const hasActivity = event.activities.some(a => a.quartile === quartile);
+                                  const config = quartileConfig[quartile];
+                                  return (
+                                    <div
+                                      key={quartile}
+                                      className={cn(
+                                        "w-2.5 h-2.5 rounded-full",
+                                        hasActivity ? config.dotColor : "bg-muted"
+                                      )}
+                                      title={config.label}
+                                    />
+                                  );
+                                })}
+                              </div>
+                            )}
                           </div>
                         ))}
                       </div>
@@ -366,45 +484,23 @@ const PacingCalendar = () => {
         </CardContent>
       </Card>
 
-      {/* Event Detail Modal */}
-      <Dialog open={!!selectedEvent} onOpenChange={(open) => !open && setSelectedEvent(null)}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle className="font-serif">{selectedEvent?.title}</DialogTitle>
-            <DialogDescription>{selectedEvent?.unit}</DialogDescription>
-          </DialogHeader>
-          
-          {selectedEvent && (
-            <div className="space-y-4 pt-2">
-              <div className="flex items-center gap-2 text-sm">
-                <Calendar className="h-4 w-4 text-muted-foreground" />
-                <span>{format(selectedEvent.date, 'EEEE, MMMM d, yyyy')}</span>
-              </div>
-              
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-muted-foreground">Strategy Type:</span>
-                <Badge 
-                  variant="outline" 
-                  className={cn("capitalize", typeColors[selectedEvent.type] || typeColors['inquiry-based'])}
-                >
-                  {selectedEvent.type.replace('-', ' ')}
-                </Badge>
-              </div>
-              
-              <div className="flex gap-2 pt-4">
-                <Button variant="gold" className="flex-1">Edit Lesson</Button>
-                <Button 
-                  variant="destructive" 
-                  size="icon"
-                  onClick={() => setIsDeleteDialogOpen(true)}
-                >
-                  <Trash2 className="h-4 w-4" />
-                </Button>
-              </div>
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
+      {/* Activity Detail Modal */}
+      <ActivityDetailModal
+        event={selectedEvent}
+        open={isActivityModalOpen}
+        onOpenChange={setIsActivityModalOpen}
+        onEditActivity={handleEditActivity}
+        onDeleteEvent={() => setIsDeleteDialogOpen(true)}
+      />
+
+      {/* Edit Activity Dialog */}
+      <EditActivityDialog
+        activity={editingActivity}
+        open={!!editingActivity}
+        onOpenChange={(open) => !open && setEditingActivity(null)}
+        onSave={handleSaveActivity}
+        isPending={updateActivityMutation.isPending}
+      />
 
       {/* Delete Confirmation Dialog */}
       <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>

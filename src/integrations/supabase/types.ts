@@ -82,6 +82,56 @@ export type Database = {
           },
         ]
       }
+      cra_calendar_activities: {
+        Row: {
+          calendar_event_id: string
+          created_at: string
+          description: string | null
+          duration: number | null
+          id: string
+          instructions: string[] | null
+          learning_styles: string[] | null
+          materials: string[] | null
+          quartile: string
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          calendar_event_id: string
+          created_at?: string
+          description?: string | null
+          duration?: number | null
+          id?: string
+          instructions?: string[] | null
+          learning_styles?: string[] | null
+          materials?: string[] | null
+          quartile: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          calendar_event_id?: string
+          created_at?: string
+          description?: string | null
+          duration?: number | null
+          id?: string
+          instructions?: string[] | null
+          learning_styles?: string[] | null
+          materials?: string[] | null
+          quartile?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cra_calendar_activities_calendar_event_id_fkey"
+            columns: ["calendar_event_id"]
+            isOneToOne: false
+            referencedRelation: "cra_pacing_calendar"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       cra_engagement_strategies: {
         Row: {
           created_at: string
