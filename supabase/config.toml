@@ -5,3 +5,6 @@ verify_jwt = false
 
 [functions.seed-engagement-strategies]
 verify_jwt = false
+
+[functions.generate-activity]
+verify_jwt = false
