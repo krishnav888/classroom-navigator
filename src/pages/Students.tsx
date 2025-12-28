@@ -8,7 +8,8 @@ import { Progress } from '@/components/ui/progress';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { mockStudents } from '@/data/mockStudents';
 import { Student } from '@/types';
-import { Search, Plus, Filter, Users, AlertCircle } from 'lucide-react';
+import { Search, Plus, Users, AlertCircle } from 'lucide-react';
+import { StudentQuartileChart } from '@/components/students/StudentQuartileChart';
 import { cn } from '@/lib/utils';
 
 const performanceColors = {
@@ -104,6 +105,9 @@ const Students = () => {
           );
         })}
       </div>
+
+      {/* Quartile Bands Chart */}
+      <StudentQuartileChart students={filteredStudents} />
 
       {/* Students Grid */}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
