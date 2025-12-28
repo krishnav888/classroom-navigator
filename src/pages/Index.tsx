@@ -1,14 +1,38 @@
+import { useQuery } from '@tanstack/react-query';
 import { MainLayout } from '@/components/layout/MainLayout';
 import { StatsCard } from '@/components/dashboard/StatsCard';
 import { StudentsList } from '@/components/dashboard/StudentsList';
 import { EngagementChart } from '@/components/dashboard/EngagementChart';
 import { UpcomingActivities } from '@/components/dashboard/UpcomingActivities';
 import { QuickActions } from '@/components/dashboard/QuickActions';
-import { mockStudents, getStrugglingStudents } from '@/data/mockStudents';
+import { supabase } from '@/integrations/supabase/client';
 import { Users, Lightbulb, Trophy, TrendingUp } from 'lucide-react';
+import type { Student } from '@/types';
 
 const Index = () => {
-  const strugglingStudents = getStrugglingStudents();
+  const { data: students = [] } = useQuery({
+    queryKey: ['students'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('cra_students')
+        .select('*')
+        .order('name');
+      if (error) throw error;
+      return data.map((s): Student => ({
+        id: s.id,
+        name: s.name,
+        grade: s.grade as 7 | 8,
+        learningStyles: s.learning_styles as Student['learningStyles'],
+        performanceLevel: s.performance_level as Student['performanceLevel'],
+        engagementScore: s.engagement_score,
+        notes: s.notes || undefined,
+      }));
+    },
+  });
+
+  const strugglingStudents = students.filter(
+    s => s.performanceLevel === 'struggling' || s.engagementScore < 50
+  );
 
   return (
     <MainLayout 
@@ -19,7 +43,7 @@ const Index = () => {
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 mb-6">
         <StatsCard
           title="Total Students"
-          value={mockStudents.length}
+          value={students.length}
           subtitle="7th & 8th Grade"
           icon={Users}
           variant="default"
