@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { format } from 'date-fns';
-import { CalendarIcon, BookOpen } from 'lucide-react';
+import { CalendarIcon, BookOpen, Loader2 } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
 import {
   Dialog,
   DialogContent,
@@ -17,7 +18,8 @@ import {
 } from '@/components/ui/popover';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
-import { californiaStandards, CaliforniaStandard } from '@/data/californiaStandards';
+import { supabase } from '@/integrations/supabase/client';
+import { CaliforniaStandard } from '@/data/californiaStandards';
 
 interface AddLessonDialogProps {
   open: boolean;
@@ -33,8 +35,26 @@ export function AddLessonDialog({ open, onOpenChange, onAddLesson }: AddLessonDi
   const [startDate, setStartDate] = useState<Date | undefined>(undefined);
   const [endDate, setEndDate] = useState<Date | undefined>(undefined);
 
-  const grade7Standards = californiaStandards.filter((s) => s.grade === 7);
-  const grade8Standards = californiaStandards.filter((s) => s.grade === 8);
+  const { data: standards = [], isLoading } = useQuery({
+    queryKey: ['standard-units'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('cra_standard_units')
+        .select('*')
+        .order('standard_id');
+      if (error) throw error;
+      return data.map((s) => ({
+        id: s.standard_id,
+        grade: s.grade as 7 | 8,
+        title: s.title,
+        description: s.description,
+      }));
+    },
+    enabled: open,
+  });
+
+  const grade7Standards = standards.filter((s) => s.grade === 7);
+  const grade8Standards = standards.filter((s) => s.grade === 8);
 
   const handleUnitSelect = (unit: CaliforniaStandard) => {
     setSelectedUnit(unit);
@@ -85,6 +105,11 @@ export function AddLessonDialog({ open, onOpenChange, onAddLesson }: AddLessonDi
             </DialogHeader>
 
             <ScrollArea className="h-[400px] pr-4">
+              {isLoading ? (
+                <div className="flex items-center justify-center h-full">
+                  <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+                </div>
+              ) : (
               <div className="space-y-6">
                 {/* Grade 7 */}
                 <div>
@@ -146,6 +171,7 @@ export function AddLessonDialog({ open, onOpenChange, onAddLesson }: AddLessonDi
                   </div>
                 </div>
               </div>
+              )}
             </ScrollArea>
           </>
         )}
