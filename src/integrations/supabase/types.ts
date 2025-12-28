@@ -151,7 +151,7 @@ export type Database = {
             foreignKeyName: "cra_event_strategies_event_id_fkey"
             columns: ["event_id"]
             isOneToOne: false
-            referencedRelation: "cra_teaching_plan_events"
+            referencedRelation: "cra_pacing_calendar"
             referencedColumns: ["id"]
           },
           {
@@ -184,7 +184,7 @@ export type Database = {
             foreignKeyName: "cra_event_target_students_event_id_fkey"
             columns: ["event_id"]
             isOneToOne: false
-            referencedRelation: "cra_teaching_plan_events"
+            referencedRelation: "cra_pacing_calendar"
             referencedColumns: ["id"]
           },
           {
@@ -195,6 +195,54 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      cra_pacing_calendar: {
+        Row: {
+          completed: boolean
+          created_at: string
+          description: string | null
+          end_time: string | null
+          event_date: string
+          google_calendar_event_id: string | null
+          id: string
+          start_time: string | null
+          strategy_type: string | null
+          title: string
+          topic: string
+          unit: string | null
+          updated_at: string
+        }
+        Insert: {
+          completed?: boolean
+          created_at?: string
+          description?: string | null
+          end_time?: string | null
+          event_date: string
+          google_calendar_event_id?: string | null
+          id?: string
+          start_time?: string | null
+          strategy_type?: string | null
+          title: string
+          topic: string
+          unit?: string | null
+          updated_at?: string
+        }
+        Update: {
+          completed?: boolean
+          created_at?: string
+          description?: string | null
+          end_time?: string | null
+          event_date?: string
+          google_calendar_event_id?: string | null
+          id?: string
+          start_time?: string | null
+          strategy_type?: string | null
+          title?: string
+          topic?: string
+          unit?: string | null
+          updated_at?: string
+        }
+        Relationships: []
       }
       cra_resources: {
         Row: {
@@ -446,48 +494,6 @@ export type Database = {
           name?: string
           notes?: string | null
           performance_level?: string
-          updated_at?: string
-        }
-        Relationships: []
-      }
-      cra_teaching_plan_events: {
-        Row: {
-          completed: boolean
-          created_at: string
-          description: string | null
-          end_time: string
-          event_date: string
-          google_calendar_event_id: string | null
-          id: string
-          start_time: string
-          title: string
-          topic: string
-          updated_at: string
-        }
-        Insert: {
-          completed?: boolean
-          created_at?: string
-          description?: string | null
-          end_time: string
-          event_date: string
-          google_calendar_event_id?: string | null
-          id?: string
-          start_time: string
-          title: string
-          topic: string
-          updated_at?: string
-        }
-        Update: {
-          completed?: boolean
-          created_at?: string
-          description?: string | null
-          end_time?: string
-          event_date?: string
-          google_calendar_event_id?: string | null
-          id?: string
-          start_time?: string
-          title?: string
-          topic?: string
           updated_at?: string
         }
         Relationships: []
