@@ -196,6 +196,35 @@ const PacingCalendar = () => {
     },
   });
 
+  // Handler for selecting a different activity for a quartile
+  const handleSelectActivity = async (eventId: string, quartile: string, activity: CalendarActivity) => {
+    // If activity has an ID, update it. Otherwise, upsert.
+    if (activity.id) {
+      updateActivityMutation.mutate(activity);
+    } else {
+      // Insert new activity for this quartile
+      const { error } = await supabase
+        .from('cra_calendar_activities')
+        .upsert({
+          calendar_event_id: eventId,
+          quartile: quartile,
+          title: activity.title,
+          description: activity.description,
+          duration: activity.duration,
+          learning_styles: activity.learning_styles,
+          materials: activity.materials,
+          instructions: activity.instructions,
+        }, { onConflict: 'calendar_event_id,quartile' });
+
+      if (error) {
+        toast.error('Failed to assign activity: ' + error.message);
+      } else {
+        queryClient.invalidateQueries({ queryKey: ['pacing-calendar-events'] });
+        toast.success('Activity assigned!');
+      }
+    }
+  };
+
   // Mutation for deleting a single lesson
   const deleteLessonMutation = useMutation({
     mutationFn: async (eventId: string) => {
@@ -491,6 +520,7 @@ const PacingCalendar = () => {
         onOpenChange={setIsActivityModalOpen}
         onEditActivity={handleEditActivity}
         onDeleteEvent={() => setIsDeleteDialogOpen(true)}
+        onSelectActivity={handleSelectActivity}
       />
 
       {/* Edit Activity Dialog */}

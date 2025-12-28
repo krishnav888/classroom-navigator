@@ -16,6 +16,13 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
 import { supabase } from '@/integrations/supabase/client';
@@ -34,13 +41,15 @@ export function AddLessonDialog({ open, onOpenChange, onAddLesson }: AddLessonDi
   const [selectedUnit, setSelectedUnit] = useState<CaliforniaStandard | null>(null);
   const [startDate, setStartDate] = useState<Date | undefined>(undefined);
   const [endDate, setEndDate] = useState<Date | undefined>(undefined);
+  const [selectedGrade, setSelectedGrade] = useState<string>('7');
 
   const { data: standards = [], isLoading } = useQuery({
-    queryKey: ['standard-units'],
+    queryKey: ['standard-units', 'CA'],
     queryFn: async () => {
       const { data, error } = await supabase
         .from('cra_standard_units')
         .select('*')
+        .eq('state', 'CA')
         .order('standard_id');
       if (error) throw error;
       return data.map((s) => ({
@@ -53,8 +62,7 @@ export function AddLessonDialog({ open, onOpenChange, onAddLesson }: AddLessonDi
     enabled: open,
   });
 
-  const grade7Standards = standards.filter((s) => s.grade === 7);
-  const grade8Standards = standards.filter((s) => s.grade === 8);
+  const filteredStandards = standards.filter((s) => s.grade === Number(selectedGrade));
 
   const handleUnitSelect = (unit: CaliforniaStandard) => {
     setSelectedUnit(unit);
@@ -100,77 +108,71 @@ export function AddLessonDialog({ open, onOpenChange, onAddLesson }: AddLessonDi
                 Select a Unit
               </DialogTitle>
               <DialogDescription>
-                Choose a California 7th or 8th grade History-Social Science standard unit
+                Choose a California History-Social Science standard unit
               </DialogDescription>
             </DialogHeader>
 
-            <ScrollArea className="h-[400px] pr-4">
+            {/* Grade Filter */}
+            <div className="mb-4">
+              <label className="text-sm font-medium mb-2 block">Select Grade</label>
+              <Select value={selectedGrade} onValueChange={setSelectedGrade}>
+                <SelectTrigger className="w-full bg-background">
+                  <SelectValue placeholder="Select grade" />
+                </SelectTrigger>
+                <SelectContent className="bg-background z-50">
+                  <SelectItem value="7">Grade 7 — World History: Medieval and Early Modern Times</SelectItem>
+                  <SelectItem value="8">Grade 8 — U.S. History: Growth and Conflict</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <ScrollArea className="h-[350px] pr-4">
               {isLoading ? (
                 <div className="flex items-center justify-center h-full">
                   <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
                 </div>
               ) : (
-              <div className="space-y-6">
-                {/* Grade 7 */}
-                <div>
-                  <h3 className="font-medium text-sm text-muted-foreground mb-3 sticky top-0 bg-background py-1">
-                    📚 Grade 7 — World History: Medieval and Early Modern Times
-                  </h3>
-                  <div className="space-y-2">
-                    {grade7Standards.map((standard) => (
-                      <button
-                        key={standard.id}
-                        onClick={() => handleUnitSelect(standard)}
-                        className="w-full text-left p-3 rounded-lg border border-border hover:border-gold/50 hover:bg-gold/5 transition-all group"
-                      >
-                        <div className="flex items-start gap-3">
-                          <span className="text-sm font-medium text-gold bg-gold/10 px-2 py-0.5 rounded">
-                            {standard.id}
-                          </span>
-                          <div className="flex-1">
-                            <p className="font-medium group-hover:text-gold transition-colors">
-                              {standard.title}
-                            </p>
-                            <p className="text-sm text-muted-foreground mt-0.5 line-clamp-2">
-                              {standard.description}
-                            </p>
-                          </div>
+              <div className="space-y-2">
+                {filteredStandards.length === 0 ? (
+                  <p className="text-muted-foreground text-center py-8">No standards found for this grade.</p>
+                ) : (
+                  filteredStandards.map((standard) => (
+                    <button
+                      key={standard.id}
+                      onClick={() => handleUnitSelect(standard)}
+                      className={cn(
+                        "w-full text-left p-3 rounded-lg border border-border transition-all group",
+                        selectedGrade === '7' 
+                          ? "hover:border-gold/50 hover:bg-gold/5" 
+                          : "hover:border-navy/50 hover:bg-navy/5"
+                      )}
+                    >
+                      <div className="flex items-start gap-3">
+                        <span className={cn(
+                          "text-sm font-medium px-2 py-0.5 rounded",
+                          selectedGrade === '7' 
+                            ? "text-gold bg-gold/10" 
+                            : "text-navy bg-navy/10"
+                        )}>
+                          {standard.id}
+                        </span>
+                        <div className="flex-1">
+                          <p className={cn(
+                            "font-medium transition-colors",
+                            selectedGrade === '7' ? "group-hover:text-gold" : "group-hover:text-navy"
+                          )}>
+                            {standard.title}
+                          </p>
+                          <p className="text-sm text-muted-foreground mt-0.5 line-clamp-2">
+                            {standard.description}
+                          </p>
                         </div>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Grade 8 */}
-                <div>
-                  <h3 className="font-medium text-sm text-muted-foreground mb-3 sticky top-0 bg-background py-1">
-                    📚 Grade 8 — U.S. History: Growth and Conflict
-                  </h3>
-                  <div className="space-y-2">
-                    {grade8Standards.map((standard) => (
-                      <button
-                        key={standard.id}
-                        onClick={() => handleUnitSelect(standard)}
-                        className="w-full text-left p-3 rounded-lg border border-border hover:border-navy/50 hover:bg-navy/5 transition-all group"
-                      >
-                        <div className="flex items-start gap-3">
-                          <span className="text-sm font-medium text-navy bg-navy/10 px-2 py-0.5 rounded">
-                            {standard.id}
-                          </span>
-                          <div className="flex-1">
-                            <p className="font-medium group-hover:text-navy transition-colors">
-                              {standard.title}
-                            </p>
-                            <p className="text-sm text-muted-foreground mt-0.5 line-clamp-2">
-                              {standard.description}
-                            </p>
-                          </div>
-                        </div>
-                      </button>
-                    ))}
-                  </div>
-                </div>
+                      </div>
+                    </button>
+                  ))
+                )}
               </div>
+
               )}
             </ScrollArea>
           </>
