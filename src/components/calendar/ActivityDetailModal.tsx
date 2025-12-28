@@ -190,9 +190,29 @@ export function ActivityDetailModal({
           </DialogDescription>
         </DialogHeader>
 
+        {/* Assign Button - Shown at top when strategy is selected */}
+        {selectedStrategyId && onSelectActivity && (
+          <div className="pb-2">
+            <Button
+              onClick={handleSelectStrategy}
+              className="w-full"
+              variant="gold"
+              size="lg"
+              disabled={assignStrategy.isPending || isSavingActivity}
+            >
+              {(assignStrategy.isPending || isSavingActivity) ? (
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+              ) : (
+                <Check className="h-4 w-4 mr-2" />
+              )}
+              Assign Selected Strategy
+            </Button>
+          </div>
+        )}
+
         {/* Quartile Tabs */}
         <Tabs value={selectedQuartile} onValueChange={handleQuartileChange} className="w-full">
-          <TabsList className="grid w-full grid-cols-4 bg-muted/50">
+          <TabsList className="grid w-full grid-cols-4 h-12 bg-muted border-2 border-border rounded-lg p-1">
             {quartileOrder.map((quartile) => {
               const config = quartileConfig[quartile];
               const hasActivity = event.activities.some((a) => a.quartile === quartile);
@@ -201,14 +221,16 @@ export function ActivityDetailModal({
                   key={quartile}
                   value={quartile}
                   className={cn(
-                    "text-xs relative",
+                    "relative text-sm font-medium rounded-md transition-all",
+                    "data-[state=inactive]:bg-transparent data-[state=inactive]:text-muted-foreground",
+                    "data-[state=active]:shadow-md",
                     selectedQuartile === quartile && config.color
                   )}
                 >
-                  <span className="mr-1">{config.icon}</span>
+                  <span className="mr-1.5">{config.icon}</span>
                   <span className="hidden sm:inline">{config.label}</span>
                   {hasActivity && (
-                    <span className={cn("absolute -top-1 -right-1 w-2 h-2 rounded-full", config.dotColor)} />
+                    <span className={cn("absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full ring-2 ring-background", config.dotColor)} />
                   )}
                 </TabsTrigger>
               );
@@ -366,21 +388,6 @@ export function ActivityDetailModal({
                           </RadioGroup>
                         )}
 
-                        {selectedStrategyId && (
-                          <Button
-                            onClick={handleSelectStrategy}
-                            className="w-full"
-                            variant="gold"
-                            disabled={assignStrategy.isPending || isSavingActivity}
-                          >
-                            {(assignStrategy.isPending || isSavingActivity) ? (
-                              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                            ) : (
-                              <Check className="h-4 w-4 mr-2" />
-                            )}
-                            Assign Selected Strategy
-                          </Button>
-                        )}
                       </div>
                     )}
                   </div>
