@@ -52,7 +52,7 @@ interface ActivityDetailModalProps {
   onOpenChange: (open: boolean) => void;
   onEditActivity: (activity: CalendarActivity) => void;
   onDeleteEvent: () => void;
-  onSelectActivity?: (eventId: string, quartile: string, activity: CalendarActivity) => void;
+  onSelectActivity?: (eventId: string, quartile: string, activity: Omit<CalendarActivity, 'id'>) => void;
 }
 
 const quartileConfig = {
@@ -144,9 +144,8 @@ export function ActivityDetailModal({
     const selectedStrategy = strategies.find((s) => s.id === selectedStrategyId);
     if (!selectedStrategy) return;
 
-    // Create activity from strategy
-    const activityToSave: CalendarActivity = {
-      id: currentActivity?.id || '',
+    // Create activity from strategy (without id - let DB handle it)
+    const activityToSave: Omit<CalendarActivity, 'id'> = {
       calendar_event_id: event.id,
       quartile: selectedQuartile,
       title: selectedStrategy.title,
