@@ -45,7 +45,7 @@ export function Sidebar() {
                 <GraduationCap className="h-5 w-5 text-sidebar-primary-foreground" />
               </div>
               <span className="font-serif text-lg font-bold text-sidebar-foreground">
-                HistoryHub
+                Classroom Assist
               </span>
             </div>
           )}
