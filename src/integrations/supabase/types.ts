@@ -445,6 +445,7 @@ export type Database = {
           grade: number
           id: string
           standard_id: string
+          state: string
           title: string
         }
         Insert: {
@@ -453,6 +454,7 @@ export type Database = {
           grade: number
           id?: string
           standard_id: string
+          state?: string
           title: string
         }
         Update: {
@@ -461,6 +463,7 @@ export type Database = {
           grade?: number
           id?: string
           standard_id?: string
+          state?: string
           title?: string
         }
         Relationships: []
