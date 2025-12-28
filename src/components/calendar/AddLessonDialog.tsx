@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { format } from 'date-fns';
 import { CalendarIcon, BookOpen, Loader2 } from 'lucide-react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Dialog,
   DialogContent,
@@ -36,12 +36,39 @@ interface AddLessonDialogProps {
 
 type DialogStep = 'select-grade' | 'select-unit' | 'select-dates';
 
+// All CA grades (0 = Kindergarten, 1-8, 10-12; Grade 9 is skipped per CA practice)
+const ALL_GRADES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12];
+
+const getGradeLabel = (grade: number): string => {
+  if (grade === 0) return 'Kindergarten';
+  return `Grade ${grade}`;
+};
+
 export function AddLessonDialog({ open, onOpenChange, onAddLesson }: AddLessonDialogProps) {
   const [step, setStep] = useState<DialogStep>('select-grade');
   const [selectedUnit, setSelectedUnit] = useState<CaliforniaStandard | null>(null);
   const [startDate, setStartDate] = useState<Date | undefined>(undefined);
   const [endDate, setEndDate] = useState<Date | undefined>(undefined);
   const [selectedGrade, setSelectedGrade] = useState<string>('7');
+  const [isSeeding, setIsSeeding] = useState(false);
+  const queryClient = useQueryClient();
+
+  // Seed standards when dialog opens
+  useEffect(() => {
+    if (open) {
+      setIsSeeding(true);
+      supabase.functions.invoke('seed-california-standards')
+        .then(({ data, error }) => {
+          if (error) {
+            console.error('Error seeding standards:', error);
+          } else if (data?.seeded) {
+            // Invalidate the standards query to refetch
+            queryClient.invalidateQueries({ queryKey: ['standard-units'] });
+          }
+        })
+        .finally(() => setIsSeeding(false));
+    }
+  }, [open, queryClient]);
 
   const { data: standards = [], isLoading } = useQuery({
     queryKey: ['standard-units', 'CA'],
@@ -54,7 +81,7 @@ export function AddLessonDialog({ open, onOpenChange, onAddLesson }: AddLessonDi
       if (error) throw error;
       return data.map((s) => ({
         id: s.standard_id,
-        grade: s.grade as 7 | 8,
+        grade: s.grade,
         title: s.title,
         description: s.description,
       }));
@@ -128,8 +155,11 @@ export function AddLessonDialog({ open, onOpenChange, onAddLesson }: AddLessonDi
                     <SelectValue placeholder="Select grade" />
                   </SelectTrigger>
                   <SelectContent className="bg-background z-50">
-                    <SelectItem value="7">Grade 7 — World History: Medieval and Early Modern Times</SelectItem>
-                    <SelectItem value="8">Grade 8 — U.S. History: Growth and Conflict</SelectItem>
+                    {ALL_GRADES.map((grade) => (
+                      <SelectItem key={grade} value={String(grade)}>
+                        {getGradeLabel(grade)}
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>
@@ -138,8 +168,16 @@ export function AddLessonDialog({ open, onOpenChange, onAddLesson }: AddLessonDi
                 variant="gold" 
                 onClick={handleGradeContinue}
                 className="w-full"
+                disabled={isSeeding}
               >
-                Continue
+                {isSeeding ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Loading Standards...
+                  </>
+                ) : (
+                  'Continue'
+                )}
               </Button>
             </div>
           </>
