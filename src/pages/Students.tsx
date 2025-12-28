@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { MainLayout } from '@/components/layout/MainLayout';
 import { Card, CardContent } from '@/components/ui/card';
@@ -8,7 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { supabase } from '@/integrations/supabase/client';
-import { Search, Plus, Users, AlertCircle, Loader2, Pencil } from 'lucide-react';
+import { Search, Plus, Users, AlertCircle, Loader2, Pencil, X } from 'lucide-react';
 import { StudentQuartileChart } from '@/components/students/StudentQuartileChart';
 import { StudentFormDialog } from '@/components/students/StudentFormDialog';
 import { cn } from '@/lib/utils';
@@ -34,7 +34,7 @@ const Students = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [gradeFilter, setGradeFilter] = useState<string>('all');
   const [performanceFilter, setPerformanceFilter] = useState<string>('all');
-  const [highlightedStudentId, setHighlightedStudentId] = useState<string | null>(null);
+  const [selectedQuartile, setSelectedQuartile] = useState<string | null>(null);
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingStudent, setEditingStudent] = useState<Student | null>(null);
 
@@ -128,17 +128,9 @@ const Students = () => {
     const matchesSearch = student.name.toLowerCase().includes(searchQuery.toLowerCase());
     const matchesGrade = gradeFilter === 'all' || student.grade.toString() === gradeFilter;
     const matchesPerformance = performanceFilter === 'all' || student.performanceLevel === performanceFilter;
-    return matchesSearch && matchesGrade && matchesPerformance;
+    const matchesQuartile = !selectedQuartile || student.performanceLevel === selectedQuartile;
+    return matchesSearch && matchesGrade && matchesPerformance && matchesQuartile;
   });
-
-  const handleStudentClick = useCallback((studentId: string) => {
-    const element = document.getElementById(`student-card-${studentId}`);
-    if (element) {
-      element.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      setHighlightedStudentId(studentId);
-      setTimeout(() => setHighlightedStudentId(null), 2000);
-    }
-  }, []);
 
   if (isLoading) {
     return (
@@ -196,82 +188,90 @@ const Students = () => {
         </div>
       </div>
 
-      {/* Quartile Bands Chart with Summary */}
-      <StudentQuartileChart students={filteredStudents} onStudentClick={handleStudentClick} />
-
-      {/* Students Grid */}
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        {filteredStudents.map((student, index) => (
-          <Card
-            key={student.id}
-            id={`student-card-${student.id}`}
-            variant="strategy"
-            className={cn(
-              'cursor-pointer animate-slide-up transition-all duration-300 group',
-              highlightedStudentId === student.id && 'ring-2 ring-gold shadow-lg animate-highlight-pulse'
-            )}
-            style={{ animationDelay: `${index * 50}ms` }}
-            onClick={() => handleEditClick(student)}
-          >
-            <CardContent className="p-5">
-              <div className="flex items-start gap-4">
-                <div className="flex-shrink-0 w-12 h-12 rounded-full bg-gradient-to-br from-gold to-gold-light flex items-center justify-center text-primary font-serif font-bold text-lg">
-                  {student.name.charAt(0)}
-                </div>
-
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 mb-1">
-                    <h3 className="font-medium truncate">{student.name}</h3>
-                    {student.performanceLevel === 'struggling' && (
-                      <AlertCircle className="h-4 w-4 text-destructive" />
-                    )}
-                    <Pencil className="h-3.5 w-3.5 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity ml-auto" />
-                  </div>
-                  
-                  <div className="flex items-center gap-2 mb-3">
-                    <Badge variant="outline" className="text-xs">
-                      Grade {student.grade}
-                    </Badge>
-                    <Badge variant="outline" className={cn("text-xs border", performanceColors[student.performanceLevel])}>
-                      {student.performanceLevel}
-                    </Badge>
-                  </div>
-
-                  <div className="flex flex-wrap gap-1.5 mb-3">
-                    {student.learningStyles.map((style) => (
-                      <span key={style} className="text-xs bg-muted px-2 py-0.5 rounded-full">
-                        {learningStyleLabels[style]}
-                      </span>
-                    ))}
-                  </div>
-
-                  <div className="space-y-1">
-                    <div className="flex items-center justify-between text-sm">
-                      <span className="text-muted-foreground">Engagement</span>
-                      <span className="font-medium">{student.engagementScore}%</span>
-                    </div>
-                    <Progress value={student.engagementScore} className="h-1.5" />
-                  </div>
-
-                  {student.notes && (
-                    <p className="text-xs text-muted-foreground mt-3 line-clamp-2">
-                      {student.notes}
-                    </p>
-                  )}
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-
-      {filteredStudents.length === 0 && (
-        <div className="text-center py-12">
-          <Users className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-          <h3 className="text-lg font-medium">No students found</h3>
-          <p className="text-muted-foreground">Try adjusting your filters</p>
+      {/* Main Content: Quartile Sidebar + Student Grid */}
+      <div className="flex flex-col md:flex-row gap-6">
+        {/* Quartile Cards - Left Sidebar */}
+        <div className="w-full md:w-64 flex-shrink-0">
+          <StudentQuartileChart 
+            students={students} 
+            selectedQuartile={selectedQuartile}
+            onQuartileSelect={setSelectedQuartile}
+          />
         </div>
-      )}
+
+        {/* Students Grid */}
+        <div className="flex-1">
+          {filteredStudents.length > 0 ? (
+            <div className="grid gap-4 md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-3">
+              {filteredStudents.map((student, index) => (
+                <Card
+                  key={student.id}
+                  id={`student-card-${student.id}`}
+                  variant="strategy"
+                  className="cursor-pointer animate-slide-up transition-all duration-300 group"
+                  style={{ animationDelay: `${index * 50}ms` }}
+                  onClick={() => handleEditClick(student)}
+                >
+                  <CardContent className="p-5">
+                    <div className="flex items-start gap-4">
+                      <div className="flex-shrink-0 w-12 h-12 rounded-full bg-gradient-to-br from-gold to-gold-light flex items-center justify-center text-primary font-serif font-bold text-lg">
+                        {student.name.charAt(0)}
+                      </div>
+
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 mb-1">
+                          <h3 className="font-medium truncate">{student.name}</h3>
+                          {student.performanceLevel === 'struggling' && (
+                            <AlertCircle className="h-4 w-4 text-destructive" />
+                          )}
+                          <Pencil className="h-3.5 w-3.5 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity ml-auto" />
+                        </div>
+                        
+                        <div className="flex items-center gap-2 mb-3">
+                          <Badge variant="outline" className="text-xs">
+                            Grade {student.grade}
+                          </Badge>
+                          <Badge variant="outline" className={cn("text-xs border", performanceColors[student.performanceLevel])}>
+                            {student.performanceLevel}
+                          </Badge>
+                        </div>
+
+                        <div className="flex flex-wrap gap-1.5 mb-3">
+                          {student.learningStyles.map((style) => (
+                            <span key={style} className="text-xs bg-muted px-2 py-0.5 rounded-full">
+                              {learningStyleLabels[style]}
+                            </span>
+                          ))}
+                        </div>
+
+                        <div className="space-y-1">
+                          <div className="flex items-center justify-between text-sm">
+                            <span className="text-muted-foreground">Engagement</span>
+                            <span className="font-medium">{student.engagementScore}%</span>
+                          </div>
+                          <Progress value={student.engagementScore} className="h-1.5" />
+                        </div>
+
+                        {student.notes && (
+                          <p className="text-xs text-muted-foreground mt-3 line-clamp-2">
+                            {student.notes}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          ) : (
+            <div className="text-center py-12">
+              <Users className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
+              <h3 className="text-lg font-medium">No students found</h3>
+              <p className="text-muted-foreground">Try adjusting your filters</p>
+            </div>
+          )}
+        </div>
+      </div>
 
       <StudentFormDialog
         open={isFormOpen}

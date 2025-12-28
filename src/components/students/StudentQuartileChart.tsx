@@ -1,46 +1,47 @@
 import { Student } from '@/types';
 import { cn } from '@/lib/utils';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { Users } from 'lucide-react';
 
 interface StudentQuartileChartProps {
   students: Student[];
-  onStudentClick?: (studentId: string) => void;
+  selectedQuartile: string | null;
+  onQuartileSelect: (quartile: string | null) => void;
 }
 
 const quartileConfig = {
-  struggling: {
-    label: 'Struggling',
-    bgClass: 'bg-destructive/10',
-    borderClass: 'border-destructive/30',
-    avatarClass: 'bg-destructive/20 text-destructive border-destructive/40',
-    badgeClass: 'bg-destructive/20 text-destructive',
-  },
-  developing: {
-    label: 'Developing',
-    bgClass: 'bg-warning/10',
-    borderClass: 'border-warning/30',
-    avatarClass: 'bg-warning/20 text-warning border-warning/40',
-    badgeClass: 'bg-warning/20 text-warning',
+  advanced: {
+    label: 'Advanced',
+    bgClass: 'bg-gold/10',
+    borderClass: 'border-gold/30',
+    selectedClass: 'ring-2 ring-gold bg-gold/20',
+    badgeClass: 'bg-gold/20 text-gold',
   },
   proficient: {
     label: 'Proficient',
     bgClass: 'bg-success/10',
     borderClass: 'border-success/30',
-    avatarClass: 'bg-success/20 text-success border-success/40',
+    selectedClass: 'ring-2 ring-success bg-success/20',
     badgeClass: 'bg-success/20 text-success',
   },
-  advanced: {
-    label: 'Advanced',
-    bgClass: 'bg-gold/10',
-    borderClass: 'border-gold/30',
-    avatarClass: 'bg-gold/20 text-gold border-gold/40',
-    badgeClass: 'bg-gold/20 text-gold',
+  developing: {
+    label: 'Developing',
+    bgClass: 'bg-warning/10',
+    borderClass: 'border-warning/30',
+    selectedClass: 'ring-2 ring-warning bg-warning/20',
+    badgeClass: 'bg-warning/20 text-warning',
+  },
+  struggling: {
+    label: 'Struggling',
+    bgClass: 'bg-destructive/10',
+    borderClass: 'border-destructive/30',
+    selectedClass: 'ring-2 ring-destructive bg-destructive/20',
+    badgeClass: 'bg-destructive/20 text-destructive',
   },
 };
 
-const performanceLevels = ['struggling', 'developing', 'proficient', 'advanced'] as const;
+const performanceLevels = ['advanced', 'proficient', 'developing', 'struggling'] as const;
 
-export function StudentQuartileChart({ students, onStudentClick }: StudentQuartileChartProps) {
+export function StudentQuartileChart({ students, selectedQuartile, onQuartileSelect }: StudentQuartileChartProps) {
   const groupedStudents = performanceLevels.reduce((acc, level) => {
     acc[level] = students.filter((s) => s.performanceLevel === level);
     return acc;
@@ -49,72 +50,58 @@ export function StudentQuartileChart({ students, onStudentClick }: StudentQuarti
   const totalStudents = students.length;
 
   return (
-    <TooltipProvider>
-      {/* Quartile Bands with integrated labels */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-        {performanceLevels.map((level) => {
-          const config = quartileConfig[level];
-          const levelStudents = groupedStudents[level];
-          const count = levelStudents.length;
-          const percentage = totalStudents > 0 ? Math.round((count / totalStudents) * 100) : 0;
+    <div className="flex flex-col gap-3 w-full">
+      {/* All Students option */}
+      <button
+        onClick={() => onQuartileSelect(null)}
+        className={cn(
+          'rounded-lg border-2 p-4 transition-all duration-200 cursor-pointer text-left',
+          'hover:shadow-md hover:scale-[1.02]',
+          'bg-muted/50 border-border',
+          !selectedQuartile && 'ring-2 ring-primary bg-primary/10'
+        )}
+      >
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Users className="h-4 w-4" />
+            <span className="font-semibold text-sm">All Students</span>
+          </div>
+          <span className="text-lg font-bold font-serif">{totalStudents}</span>
+        </div>
+      </button>
 
-          return (
-            <div
-              key={level}
-              className={cn(
-                'rounded-lg border-2 p-4 min-h-[120px] transition-all duration-200',
-                config.bgClass,
-                config.borderClass
-              )}
-            >
-              {/* Header with label, count, percentage */}
-              <div className="flex items-center justify-between mb-3">
-                <span className="font-semibold text-sm">{config.label}</span>
-                <div className="flex items-center gap-2">
-                  <span className="text-lg font-bold font-serif">{count}</span>
-                  <span className={cn('text-xs font-medium px-2 py-0.5 rounded-full', config.badgeClass)}>
-                    {percentage}%
-                  </span>
-                </div>
-              </div>
+      {/* Quartile cards */}
+      {performanceLevels.map((level) => {
+        const config = quartileConfig[level];
+        const levelStudents = groupedStudents[level];
+        const count = levelStudents.length;
+        const percentage = totalStudents > 0 ? Math.round((count / totalStudents) * 100) : 0;
+        const isSelected = selectedQuartile === level;
 
-              {/* Student avatars */}
-              <div className="flex flex-wrap gap-2">
-                {levelStudents.map((student, index) => (
-                  <Tooltip key={student.id}>
-                    <TooltipTrigger asChild>
-                      <button
-                        onClick={() => onStudentClick?.(student.id)}
-                        className={cn(
-                          'w-9 h-9 rounded-full flex items-center justify-center',
-                          'text-sm font-semibold border-2 cursor-pointer',
-                          'transition-all duration-200 hover:scale-110 hover:shadow-md',
-                          'animate-scale-in focus:outline-none focus:ring-2 focus:ring-ring',
-                          config.avatarClass
-                        )}
-                        style={{ animationDelay: `${index * 30}ms` }}
-                      >
-                        {student.name.charAt(0)}
-                      </button>
-                    </TooltipTrigger>
-                    <TooltipContent side="top" className="text-xs">
-                      <p className="font-medium">{student.name}</p>
-                      <p className="text-muted-foreground">
-                        Grade {student.grade} • {student.engagementScore}% engagement
-                      </p>
-                      <p className="text-muted-foreground text-[10px] mt-1">Click to scroll to card</p>
-                    </TooltipContent>
-                  </Tooltip>
-                ))}
-
-                {levelStudents.length === 0 && (
-                  <p className="text-xs text-muted-foreground italic">No students</p>
-                )}
+        return (
+          <button
+            key={level}
+            onClick={() => onQuartileSelect(isSelected ? null : level)}
+            className={cn(
+              'rounded-lg border-2 p-4 transition-all duration-200 cursor-pointer text-left',
+              'hover:shadow-md hover:scale-[1.02]',
+              config.bgClass,
+              config.borderClass,
+              isSelected && config.selectedClass
+            )}
+          >
+            <div className="flex items-center justify-between">
+              <span className="font-semibold text-sm">{config.label}</span>
+              <div className="flex items-center gap-2">
+                <span className="text-lg font-bold font-serif">{count}</span>
+                <span className={cn('text-xs font-medium px-2 py-0.5 rounded-full', config.badgeClass)}>
+                  {percentage}%
+                </span>
               </div>
             </div>
-          );
-        })}
-      </div>
-    </TooltipProvider>
+          </button>
+        );
+      })}
+    </div>
   );
 }
