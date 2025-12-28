@@ -23,7 +23,10 @@ import {
   isSameMonth,
   isWeekend,
   isSameDay,
+  addDays,
 } from 'date-fns';
+import { AddLessonDialog } from '@/components/calendar/AddLessonDialog';
+import { CaliforniaStandard } from '@/data/californiaStandards';
 
 const weekDays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -103,9 +106,19 @@ const typeColors: Record<string, string> = {
   'cross-disciplinary': 'bg-sage/20 border-sage/40 text-sage',
 };
 
+interface CalendarEvent {
+  id: string;
+  title: string;
+  date: Date;
+  type: string;
+  unit: string;
+}
+
 const PacingCalendar = () => {
   const [currentMonth, setCurrentMonth] = useState(new Date(2025, 11, 1)); // December 2025
-  const [selectedEvent, setSelectedEvent] = useState<typeof mockEvents[0] | null>(null);
+  const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(null);
+  const [isAddLessonOpen, setIsAddLessonOpen] = useState(false);
+  const [calendarEvents, setCalendarEvents] = useState<CalendarEvent[]>(mockEvents);
 
   // Generate all days for the calendar grid (including padding days from prev/next months)
   const monthStart = startOfMonth(currentMonth);
@@ -116,7 +129,29 @@ const PacingCalendar = () => {
   const calendarDays = eachDayOfInterval({ start: calendarStart, end: calendarEnd });
 
   const getEventsForDay = (day: Date) => {
-    return mockEvents.filter((event) => isSameDay(event.date, day));
+    return calendarEvents.filter((event) => isSameDay(event.date, day));
+  };
+
+  const handleAddLesson = (unit: CaliforniaStandard, startDate: Date, endDate: Date) => {
+    const newEvents: CalendarEvent[] = [];
+    let currentDate = startDate;
+    let eventId = Date.now();
+
+    // Generate events for all weekdays between start and end date
+    while (currentDate <= endDate) {
+      if (!isWeekend(currentDate)) {
+        newEvents.push({
+          id: `lesson-${eventId++}`,
+          title: unit.title,
+          date: new Date(currentDate),
+          type: 'inquiry-based', // Default type
+          unit: `${unit.id}: ${unit.title}`,
+        });
+      }
+      currentDate = addDays(currentDate, 1);
+    }
+
+    setCalendarEvents((prev) => [...prev, ...newEvents]);
   };
 
   return (
@@ -166,7 +201,7 @@ const PacingCalendar = () => {
             <ChevronRight className="h-4 w-4" />
           </Button>
         </div>
-        <Button variant="gold">
+        <Button variant="gold" onClick={() => setIsAddLessonOpen(true)}>
           <Plus className="h-4 w-4 mr-2" />
           Add Lesson
         </Button>
@@ -304,6 +339,13 @@ const PacingCalendar = () => {
           )}
         </DialogContent>
       </Dialog>
+
+      {/* Add Lesson Dialog */}
+      <AddLessonDialog
+        open={isAddLessonOpen}
+        onOpenChange={setIsAddLessonOpen}
+        onAddLesson={handleAddLesson}
+      />
     </MainLayout>
   );
 };
