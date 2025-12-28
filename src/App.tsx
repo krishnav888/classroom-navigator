@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -11,9 +12,10 @@ import Gamification from "./pages/Gamification";
 import Resources from "./pages/Resources";
 import NotFound from "./pages/NotFound";
 
-const queryClient = new QueryClient();
-
-const App = () => (
+const App = () => {
+  const [queryClient] = useState(() => new QueryClient());
+  
+  return (
   <QueryClientProvider client={queryClient}>
     <BrowserRouter>
       <TooltipProvider>
@@ -30,7 +32,8 @@ const App = () => (
         </Routes>
       </TooltipProvider>
     </BrowserRouter>
-  </QueryClientProvider>
-);
+    </QueryClientProvider>
+  );
+};
 
 export default App;
