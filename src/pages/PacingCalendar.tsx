@@ -111,7 +111,7 @@ const PacingCalendar = () => {
     },
   });
 
-  // Mutation for deleting a lesson
+  // Mutation for deleting a single lesson
   const deleteLessonMutation = useMutation({
     mutationFn: async (eventId: string) => {
       const { error } = await supabase
@@ -132,11 +132,43 @@ const PacingCalendar = () => {
     },
   });
 
-  const handleDeleteLesson = () => {
+  // Mutation for deleting all lessons in a unit
+  const deleteUnitMutation = useMutation({
+    mutationFn: async (unit: string) => {
+      const { error } = await supabase
+        .from('cra_pacing_calendar')
+        .delete()
+        .eq('unit', unit);
+
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['pacing-calendar-events'] });
+      toast.success('All lessons for this unit deleted from calendar');
+      setSelectedEvent(null);
+      setIsDeleteDialogOpen(false);
+    },
+    onError: (error) => {
+      toast.error('Failed to delete unit lessons: ' + error.message);
+    },
+  });
+
+  const handleDeleteSingleLesson = () => {
     if (selectedEvent) {
       deleteLessonMutation.mutate(selectedEvent.id);
     }
   };
+
+  const handleDeleteUnitLessons = () => {
+    if (selectedEvent) {
+      deleteUnitMutation.mutate(selectedEvent.unit);
+    }
+  };
+
+  // Count events in the same unit as the selected event
+  const eventsInUnit = selectedEvent 
+    ? calendarEvents.filter(e => e.unit === selectedEvent.unit).length 
+    : 0;
 
   // Generate all days for the calendar grid (including padding days from prev/next months)
   const monthStart = startOfMonth(currentMonth);
@@ -379,21 +411,38 @@ const PacingCalendar = () => {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Delete Lesson</AlertDialogTitle>
-            <AlertDialogDescription>
-              Are you sure you want to delete "{selectedEvent?.title}" scheduled for {selectedEvent && format(selectedEvent.date, 'MMMM d, yyyy')}? This action cannot be undone.
+            <AlertDialogDescription asChild>
+              <div className="space-y-2">
+                <p>
+                  <strong>"{selectedEvent?.title}"</strong> scheduled for {selectedEvent && format(selectedEvent.date, 'MMMM d, yyyy')}
+                </p>
+                <p>
+                  This unit has <strong>{eventsInUnit} event{eventsInUnit !== 1 ? 's' : ''}</strong> on the calendar. What would you like to delete?
+                </p>
+              </div>
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogFooter className="flex-col sm:flex-row gap-2">
+            <AlertDialogCancel className="sm:mr-auto">Cancel</AlertDialogCancel>
             <AlertDialogAction 
-              onClick={handleDeleteLesson}
+              onClick={handleDeleteSingleLesson}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              disabled={deleteLessonMutation.isPending}
+              disabled={deleteLessonMutation.isPending || deleteUnitMutation.isPending}
             >
               {deleteLessonMutation.isPending ? (
                 <Loader2 className="h-4 w-4 animate-spin mr-2" />
               ) : null}
-              Delete
+              This Event Only
+            </AlertDialogAction>
+            <AlertDialogAction 
+              onClick={handleDeleteUnitLessons}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              disabled={deleteLessonMutation.isPending || deleteUnitMutation.isPending}
+            >
+              {deleteUnitMutation.isPending ? (
+                <Loader2 className="h-4 w-4 animate-spin mr-2" />
+              ) : null}
+              All {eventsInUnit} Unit Events
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
