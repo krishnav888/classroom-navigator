@@ -50,47 +50,35 @@ export function StudentQuartileChart({ students, onStudentClick }: StudentQuarti
 
   return (
     <TooltipProvider>
-      {/* Summary Bar */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
-        {performanceLevels.map((level) => {
-          const config = quartileConfig[level];
-          const count = groupedStudents[level].length;
-          const percentage = totalStudents > 0 ? Math.round((count / totalStudents) * 100) : 0;
-
-          return (
-            <div
-              key={`summary-${level}`}
-              className={cn(
-                'rounded-lg border p-3 text-center',
-                config.bgClass,
-                config.borderClass
-              )}
-            >
-              <p className="text-xs font-medium text-muted-foreground capitalize mb-1">{config.label}</p>
-              <p className="text-2xl font-bold font-serif">{count}</p>
-              <span className={cn('text-xs font-medium px-2 py-0.5 rounded-full', config.badgeClass)}>
-                {percentage}%
-              </span>
-            </div>
-          );
-        })}
-      </div>
-
-      {/* Quartile Bands */}
+      {/* Quartile Bands with integrated labels */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         {performanceLevels.map((level) => {
           const config = quartileConfig[level];
           const levelStudents = groupedStudents[level];
+          const count = levelStudents.length;
+          const percentage = totalStudents > 0 ? Math.round((count / totalStudents) * 100) : 0;
 
           return (
             <div
               key={level}
               className={cn(
-                'rounded-lg border-2 p-4 min-h-[100px] transition-all duration-200',
+                'rounded-lg border-2 p-4 min-h-[120px] transition-all duration-200',
                 config.bgClass,
                 config.borderClass
               )}
             >
+              {/* Header with label, count, percentage */}
+              <div className="flex items-center justify-between mb-3">
+                <span className="font-semibold text-sm">{config.label}</span>
+                <div className="flex items-center gap-2">
+                  <span className="text-lg font-bold font-serif">{count}</span>
+                  <span className={cn('text-xs font-medium px-2 py-0.5 rounded-full', config.badgeClass)}>
+                    {percentage}%
+                  </span>
+                </div>
+              </div>
+
+              {/* Student avatars */}
               <div className="flex flex-wrap gap-2">
                 {levelStudents.map((student, index) => (
                   <Tooltip key={student.id}>
