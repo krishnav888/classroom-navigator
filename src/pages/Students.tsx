@@ -1,4 +1,5 @@
 import { useState, useCallback } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { MainLayout } from '@/components/layout/MainLayout';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -6,10 +7,11 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { mockStudents } from '@/data/mockStudents';
-import { Search, Plus, Users, AlertCircle } from 'lucide-react';
+import { supabase } from '@/integrations/supabase/client';
+import { Search, Plus, Users, AlertCircle, Loader2 } from 'lucide-react';
 import { StudentQuartileChart } from '@/components/students/StudentQuartileChart';
 import { cn } from '@/lib/utils';
+import type { Student } from '@/types';
 
 const performanceColors = {
   struggling: 'bg-destructive/10 text-destructive border-destructive/30',
@@ -31,7 +33,27 @@ const Students = () => {
   const [performanceFilter, setPerformanceFilter] = useState<string>('all');
   const [highlightedStudentId, setHighlightedStudentId] = useState<string | null>(null);
 
-  const filteredStudents = mockStudents.filter((student) => {
+  const { data: students = [], isLoading } = useQuery({
+    queryKey: ['students'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('cra_students')
+        .select('*')
+        .order('name');
+      if (error) throw error;
+      return data.map((s): Student => ({
+        id: s.id,
+        name: s.name,
+        grade: s.grade as 7 | 8,
+        learningStyles: s.learning_styles as Student['learningStyles'],
+        performanceLevel: s.performance_level as Student['performanceLevel'],
+        engagementScore: s.engagement_score,
+        notes: s.notes || undefined,
+      }));
+    },
+  });
+
+  const filteredStudents = students.filter((student) => {
     const matchesSearch = student.name.toLowerCase().includes(searchQuery.toLowerCase());
     const matchesGrade = gradeFilter === 'all' || student.grade.toString() === gradeFilter;
     const matchesPerformance = performanceFilter === 'all' || student.performanceLevel === performanceFilter;
@@ -46,6 +68,16 @@ const Students = () => {
       setTimeout(() => setHighlightedStudentId(null), 2000);
     }
   }, []);
+
+  if (isLoading) {
+    return (
+      <MainLayout title="Students" subtitle="Manage and track student progress">
+        <div className="flex items-center justify-center py-12">
+          <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+        </div>
+      </MainLayout>
+    );
+  }
 
   return (
     <MainLayout title="Students" subtitle="Manage and track student progress">
