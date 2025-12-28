@@ -14,6 +14,484 @@ export type Database = {
   }
   public: {
     Tables: {
+      cra_achievements: {
+        Row: {
+          created_at: string
+          criteria_type: string
+          criteria_value: number
+          description: string
+          icon: string
+          id: string
+          name: string
+        }
+        Insert: {
+          created_at?: string
+          criteria_type: string
+          criteria_value?: number
+          description: string
+          icon?: string
+          id?: string
+          name: string
+        }
+        Update: {
+          created_at?: string
+          criteria_type?: string
+          criteria_value?: number
+          description?: string
+          icon?: string
+          id?: string
+          name?: string
+        }
+        Relationships: []
+      }
+      cra_activity_sessions: {
+        Row: {
+          completed: boolean
+          created_at: string
+          feedback: string | null
+          id: string
+          points_earned: number
+          session_date: string
+          strategy_id: string
+        }
+        Insert: {
+          completed?: boolean
+          created_at?: string
+          feedback?: string | null
+          id?: string
+          points_earned?: number
+          session_date?: string
+          strategy_id: string
+        }
+        Update: {
+          completed?: boolean
+          created_at?: string
+          feedback?: string | null
+          id?: string
+          points_earned?: number
+          session_date?: string
+          strategy_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cra_activity_sessions_strategy_id_fkey"
+            columns: ["strategy_id"]
+            isOneToOne: false
+            referencedRelation: "cra_engagement_strategies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      cra_engagement_strategies: {
+        Row: {
+          created_at: string
+          description: string
+          difficulty: string
+          duration: number
+          gamification_points: number | null
+          icon: string
+          id: string
+          instructions: string[]
+          is_custom: boolean
+          materials: string[] | null
+          target_learning_styles: string[]
+          title: string
+          type: string
+        }
+        Insert: {
+          created_at?: string
+          description: string
+          difficulty?: string
+          duration: number
+          gamification_points?: number | null
+          icon?: string
+          id?: string
+          instructions?: string[]
+          is_custom?: boolean
+          materials?: string[] | null
+          target_learning_styles?: string[]
+          title: string
+          type: string
+        }
+        Update: {
+          created_at?: string
+          description?: string
+          difficulty?: string
+          duration?: number
+          gamification_points?: number | null
+          icon?: string
+          id?: string
+          instructions?: string[]
+          is_custom?: boolean
+          materials?: string[] | null
+          target_learning_styles?: string[]
+          title?: string
+          type?: string
+        }
+        Relationships: []
+      }
+      cra_event_strategies: {
+        Row: {
+          event_id: string
+          id: string
+          strategy_id: string
+        }
+        Insert: {
+          event_id: string
+          id?: string
+          strategy_id: string
+        }
+        Update: {
+          event_id?: string
+          id?: string
+          strategy_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cra_event_strategies_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "cra_teaching_plan_events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cra_event_strategies_strategy_id_fkey"
+            columns: ["strategy_id"]
+            isOneToOne: false
+            referencedRelation: "cra_engagement_strategies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      cra_event_target_students: {
+        Row: {
+          event_id: string
+          id: string
+          student_id: string
+        }
+        Insert: {
+          event_id: string
+          id?: string
+          student_id: string
+        }
+        Update: {
+          event_id?: string
+          id?: string
+          student_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cra_event_target_students_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "cra_teaching_plan_events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cra_event_target_students_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "cra_students"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      cra_resources: {
+        Row: {
+          created_at: string
+          description: string | null
+          file_path: string | null
+          grade_levels: number[] | null
+          id: string
+          title: string
+          topics: string[] | null
+          type: string
+          url: string | null
+        }
+        Insert: {
+          created_at?: string
+          description?: string | null
+          file_path?: string | null
+          grade_levels?: number[] | null
+          id?: string
+          title: string
+          topics?: string[] | null
+          type: string
+          url?: string | null
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          file_path?: string | null
+          grade_levels?: number[] | null
+          id?: string
+          title?: string
+          topics?: string[] | null
+          type?: string
+          url?: string | null
+        }
+        Relationships: []
+      }
+      cra_reward_claims: {
+        Row: {
+          claimed_at: string
+          fulfilled: boolean
+          fulfilled_at: string | null
+          id: string
+          reward_id: string
+          student_id: string
+        }
+        Insert: {
+          claimed_at?: string
+          fulfilled?: boolean
+          fulfilled_at?: string | null
+          id?: string
+          reward_id: string
+          student_id: string
+        }
+        Update: {
+          claimed_at?: string
+          fulfilled?: boolean
+          fulfilled_at?: string | null
+          id?: string
+          reward_id?: string
+          student_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cra_reward_claims_reward_id_fkey"
+            columns: ["reward_id"]
+            isOneToOne: false
+            referencedRelation: "cra_rewards"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cra_reward_claims_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "cra_students"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      cra_rewards: {
+        Row: {
+          created_at: string
+          description: string | null
+          icon: string
+          id: string
+          is_active: boolean
+          name: string
+          points_cost: number
+        }
+        Insert: {
+          created_at?: string
+          description?: string | null
+          icon?: string
+          id?: string
+          is_active?: boolean
+          name: string
+          points_cost: number
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          icon?: string
+          id?: string
+          is_active?: boolean
+          name?: string
+          points_cost?: number
+        }
+        Relationships: []
+      }
+      cra_session_students: {
+        Row: {
+          id: string
+          individual_points: number | null
+          session_id: string
+          student_id: string
+        }
+        Insert: {
+          id?: string
+          individual_points?: number | null
+          session_id: string
+          student_id: string
+        }
+        Update: {
+          id?: string
+          individual_points?: number | null
+          session_id?: string
+          student_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cra_session_students_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "cra_activity_sessions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cra_session_students_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "cra_students"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      cra_student_achievements: {
+        Row: {
+          achievement_id: string
+          earned_at: string
+          id: string
+          student_id: string
+        }
+        Insert: {
+          achievement_id: string
+          earned_at?: string
+          id?: string
+          student_id: string
+        }
+        Update: {
+          achievement_id?: string
+          earned_at?: string
+          id?: string
+          student_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cra_student_achievements_achievement_id_fkey"
+            columns: ["achievement_id"]
+            isOneToOne: false
+            referencedRelation: "cra_achievements"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cra_student_achievements_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "cra_students"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      cra_student_points: {
+        Row: {
+          current_streak: number
+          id: string
+          longest_streak: number
+          student_id: string
+          total_points: number
+          updated_at: string
+        }
+        Insert: {
+          current_streak?: number
+          id?: string
+          longest_streak?: number
+          student_id: string
+          total_points?: number
+          updated_at?: string
+        }
+        Update: {
+          current_streak?: number
+          id?: string
+          longest_streak?: number
+          student_id?: string
+          total_points?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cra_student_points_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: true
+            referencedRelation: "cra_students"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      cra_students: {
+        Row: {
+          avatar_url: string | null
+          created_at: string
+          engagement_score: number
+          grade: number
+          id: string
+          learning_styles: string[]
+          name: string
+          notes: string | null
+          performance_level: string
+          updated_at: string
+        }
+        Insert: {
+          avatar_url?: string | null
+          created_at?: string
+          engagement_score?: number
+          grade: number
+          id?: string
+          learning_styles?: string[]
+          name: string
+          notes?: string | null
+          performance_level?: string
+          updated_at?: string
+        }
+        Update: {
+          avatar_url?: string | null
+          created_at?: string
+          engagement_score?: number
+          grade?: number
+          id?: string
+          learning_styles?: string[]
+          name?: string
+          notes?: string | null
+          performance_level?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      cra_teaching_plan_events: {
+        Row: {
+          completed: boolean
+          created_at: string
+          description: string | null
+          end_time: string
+          event_date: string
+          google_calendar_event_id: string | null
+          id: string
+          start_time: string
+          title: string
+          topic: string
+          updated_at: string
+        }
+        Insert: {
+          completed?: boolean
+          created_at?: string
+          description?: string | null
+          end_time: string
+          event_date: string
+          google_calendar_event_id?: string | null
+          id?: string
+          start_time: string
+          title: string
+          topic: string
+          updated_at?: string
+        }
+        Update: {
+          completed?: boolean
+          created_at?: string
+          description?: string | null
+          end_time?: string
+          event_date?: string
+          google_calendar_event_id?: string | null
+          id?: string
+          start_time?: string
+          title?: string
+          topic?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       pla_articles_newsletters: {
         Row: {
           created_at: string
