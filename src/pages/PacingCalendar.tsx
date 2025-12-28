@@ -4,7 +4,7 @@ import { MainLayout } from '@/components/layout/MainLayout';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Calendar, Clock, Users, Plus, ChevronLeft, ChevronRight, ExternalLink, Loader2 } from 'lucide-react';
+import { Calendar, Clock, Users, Plus, ChevronLeft, ChevronRight, ExternalLink, Loader2, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
   Dialog,
@@ -12,7 +12,18 @@ import {
   DialogHeader,
   DialogTitle,
   DialogDescription,
+  DialogFooter,
 } from '@/components/ui/dialog';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import {
   startOfMonth,
   endOfMonth,
@@ -55,6 +66,7 @@ const PacingCalendar = () => {
   const [currentMonth, setCurrentMonth] = useState(new Date(2025, 11, 1)); // December 2025
   const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(null);
   const [isAddLessonOpen, setIsAddLessonOpen] = useState(false);
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   
   const queryClient = useQueryClient();
 
@@ -98,6 +110,33 @@ const PacingCalendar = () => {
       toast.error('Failed to add lessons: ' + error.message);
     },
   });
+
+  // Mutation for deleting a lesson
+  const deleteLessonMutation = useMutation({
+    mutationFn: async (eventId: string) => {
+      const { error } = await supabase
+        .from('cra_pacing_calendar')
+        .delete()
+        .eq('id', eventId);
+
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['pacing-calendar-events'] });
+      toast.success('Lesson deleted from calendar');
+      setSelectedEvent(null);
+      setIsDeleteDialogOpen(false);
+    },
+    onError: (error) => {
+      toast.error('Failed to delete lesson: ' + error.message);
+    },
+  });
+
+  const handleDeleteLesson = () => {
+    if (selectedEvent) {
+      deleteLessonMutation.mutate(selectedEvent.id);
+    }
+  };
 
   // Generate all days for the calendar grid (including padding days from prev/next months)
   const monthStart = startOfMonth(currentMonth);
@@ -322,12 +361,43 @@ const PacingCalendar = () => {
               
               <div className="flex gap-2 pt-4">
                 <Button variant="gold" className="flex-1">Edit Lesson</Button>
-                <Button variant="outline" className="flex-1">View Details</Button>
+                <Button 
+                  variant="destructive" 
+                  size="icon"
+                  onClick={() => setIsDeleteDialogOpen(true)}
+                >
+                  <Trash2 className="h-4 w-4" />
+                </Button>
               </div>
             </div>
           )}
         </DialogContent>
       </Dialog>
+
+      {/* Delete Confirmation Dialog */}
+      <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Lesson</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete "{selectedEvent?.title}" scheduled for {selectedEvent && format(selectedEvent.date, 'MMMM d, yyyy')}? This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction 
+              onClick={handleDeleteLesson}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              disabled={deleteLessonMutation.isPending}
+            >
+              {deleteLessonMutation.isPending ? (
+                <Loader2 className="h-4 w-4 animate-spin mr-2" />
+              ) : null}
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* Add Lesson Dialog */}
       <AddLessonDialog
