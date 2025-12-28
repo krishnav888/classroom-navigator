@@ -20,7 +20,6 @@ const navigation = [
   { name: 'Students', href: '/students', icon: Users },
   { name: 'Strategies', href: '/strategies', icon: Lightbulb },
   { name: 'Pacing Calendar', href: '/pacing-calendar', icon: Calendar },
-  { name: 'Gamification', href: '/gamification', icon: Trophy },
   { name: 'Resources', href: '/resources', icon: BookOpen },
 ];
 
