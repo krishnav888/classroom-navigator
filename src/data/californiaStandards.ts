@@ -1,6 +1,6 @@
 export interface CaliforniaStandard {
   id: string;
-  grade: 7 | 8;
+  grade: number; // 0 = Kindergarten, 1-8, 10-12 (9 is skipped per CA practice)
   title: string;
   description: string;
 }

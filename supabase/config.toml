@@ -1,1 +1,4 @@
 project_id = "inhgrkmywumzarjljzfy"
+
+[functions.seed-california-standards]
+verify_jwt = false
