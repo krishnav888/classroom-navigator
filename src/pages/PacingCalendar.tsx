@@ -1,9 +1,10 @@
 import { useState } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { MainLayout } from '@/components/layout/MainLayout';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Calendar, Clock, Users, Plus, ChevronLeft, ChevronRight, ExternalLink } from 'lucide-react';
+import { Calendar, Clock, Users, Plus, ChevronLeft, ChevronRight, ExternalLink, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
   Dialog,
@@ -24,78 +25,14 @@ import {
   isWeekend,
   isSameDay,
   addDays,
+  parseISO,
 } from 'date-fns';
 import { AddLessonDialog } from '@/components/calendar/AddLessonDialog';
 import { CaliforniaStandard } from '@/data/californiaStandards';
+import { supabase } from '@/integrations/supabase/client';
+import { toast } from 'sonner';
 
 const weekDays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-
-// Mock events with actual dates in December 2025
-const mockEvents = [
-  {
-    id: '1',
-    title: 'Ancient Rome: Rise & Fall',
-    date: new Date(2025, 11, 1), // Dec 1
-    type: 'inquiry-based',
-    unit: 'Unit 5: Ancient Civilizations',
-  },
-  {
-    id: '2',
-    title: 'Civil War Letters',
-    date: new Date(2025, 11, 3), // Dec 3
-    type: 'primary-sources',
-    unit: 'Unit 6: Civil War Era',
-  },
-  {
-    id: '3',
-    title: 'American Revolution Debate',
-    date: new Date(2025, 11, 5), // Dec 5
-    type: 'group-activity',
-    unit: 'Unit 4: Revolution',
-  },
-  {
-    id: '4',
-    title: 'Westward Expansion',
-    date: new Date(2025, 11, 8), // Dec 8
-    type: 'chronological-thinking',
-    unit: 'Unit 7: Expansion',
-  },
-  {
-    id: '5',
-    title: 'Document Analysis',
-    date: new Date(2025, 11, 10), // Dec 10
-    type: 'close-reading',
-    unit: 'Unit 5: Ancient Civilizations',
-  },
-  {
-    id: '6',
-    title: 'Geography & Power',
-    date: new Date(2025, 11, 12), // Dec 12
-    type: 'cross-disciplinary',
-    unit: 'Unit 8: Geography',
-  },
-  {
-    id: '7',
-    title: 'Industrial Revolution',
-    date: new Date(2025, 11, 15), // Dec 15
-    type: 'inquiry-based',
-    unit: 'Unit 9: Industrialization',
-  },
-  {
-    id: '8',
-    title: 'Primary Source Workshop',
-    date: new Date(2025, 11, 17), // Dec 17
-    type: 'primary-sources',
-    unit: 'Unit 6: Civil War Era',
-  },
-  {
-    id: '9',
-    title: 'Constitutional Debate',
-    date: new Date(2025, 11, 19), // Dec 19
-    type: 'group-activity',
-    unit: 'Unit 4: Revolution',
-  },
-];
 
 const typeColors: Record<string, string> = {
   'inquiry-based': 'bg-gold/20 border-gold/40 text-gold',
@@ -118,7 +55,49 @@ const PacingCalendar = () => {
   const [currentMonth, setCurrentMonth] = useState(new Date(2025, 11, 1)); // December 2025
   const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(null);
   const [isAddLessonOpen, setIsAddLessonOpen] = useState(false);
-  const [calendarEvents, setCalendarEvents] = useState<CalendarEvent[]>(mockEvents);
+  
+  const queryClient = useQueryClient();
+
+  // Fetch calendar events from Supabase
+  const { data: calendarEvents = [], isLoading } = useQuery({
+    queryKey: ['pacing-calendar-events'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('cra_pacing_calendar')
+        .select('id, title, event_date, strategy_type, unit, topic')
+        .order('event_date', { ascending: true });
+
+      if (error) throw error;
+
+      return data.map((event) => ({
+        id: event.id,
+        title: event.title,
+        date: parseISO(event.event_date),
+        type: event.strategy_type || 'inquiry-based',
+        unit: event.unit || event.topic,
+      }));
+    },
+  });
+
+  // Mutation for creating new lessons
+  const createLessonMutation = useMutation({
+    mutationFn: async (events: Array<{ title: string; event_date: string; topic: string; unit: string; strategy_type: string }>) => {
+      const { data, error } = await supabase
+        .from('cra_pacing_calendar')
+        .insert(events)
+        .select();
+
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['pacing-calendar-events'] });
+      toast.success('Lessons added to calendar!');
+    },
+    onError: (error) => {
+      toast.error('Failed to add lessons: ' + error.message);
+    },
+  });
 
   // Generate all days for the calendar grid (including padding days from prev/next months)
   const monthStart = startOfMonth(currentMonth);
@@ -132,26 +111,25 @@ const PacingCalendar = () => {
     return calendarEvents.filter((event) => isSameDay(event.date, day));
   };
 
-  const handleAddLesson = (unit: CaliforniaStandard, startDate: Date, endDate: Date) => {
-    const newEvents: CalendarEvent[] = [];
+  const handleAddLesson = async (unit: CaliforniaStandard, startDate: Date, endDate: Date) => {
+    const newEvents: Array<{ title: string; event_date: string; topic: string; unit: string; strategy_type: string }> = [];
     let currentDate = startDate;
-    let eventId = Date.now();
 
     // Generate events for all weekdays between start and end date
     while (currentDate <= endDate) {
       if (!isWeekend(currentDate)) {
         newEvents.push({
-          id: `lesson-${eventId++}`,
           title: unit.title,
-          date: new Date(currentDate),
-          type: 'inquiry-based', // Default type
+          event_date: format(currentDate, 'yyyy-MM-dd'),
+          topic: `${unit.id}: ${unit.title}`,
           unit: `${unit.id}: ${unit.title}`,
+          strategy_type: 'inquiry-based',
         });
       }
       currentDate = addDays(currentDate, 1);
     }
 
-    setCalendarEvents((prev) => [...prev, ...newEvents]);
+    await createLessonMutation.mutateAsync(newEvents);
   };
 
   return (
@@ -201,8 +179,12 @@ const PacingCalendar = () => {
             <ChevronRight className="h-4 w-4" />
           </Button>
         </div>
-        <Button variant="gold" onClick={() => setIsAddLessonOpen(true)}>
-          <Plus className="h-4 w-4 mr-2" />
+        <Button variant="gold" onClick={() => setIsAddLessonOpen(true)} disabled={createLessonMutation.isPending}>
+          {createLessonMutation.isPending ? (
+            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+          ) : (
+            <Plus className="h-4 w-4 mr-2" />
+          )}
           Add Lesson
         </Button>
       </div>
@@ -222,56 +204,63 @@ const PacingCalendar = () => {
             ))}
           </div>
 
-          {/* Calendar Days Grid */}
-          <div className="grid grid-cols-7">
-            {calendarDays.map((day, index) => {
-              const dayEvents = getEventsForDay(day);
-              const isCurrentMonth = isSameMonth(day, currentMonth);
-              const isWeekendDay = isWeekend(day);
+          {/* Loading State */}
+          {isLoading ? (
+            <div className="flex items-center justify-center py-20">
+              <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+            </div>
+          ) : (
+            /* Calendar Days Grid */
+            <div className="grid grid-cols-7">
+              {calendarDays.map((day, index) => {
+                const dayEvents = getEventsForDay(day);
+                const isCurrentMonth = isSameMonth(day, currentMonth);
+                const isWeekendDay = isWeekend(day);
 
-              return (
-                <div
-                  key={day.toISOString()}
-                  className={cn(
-                    "min-h-[120px] p-2 border-r border-b border-border last:border-r-0",
-                    "[&:nth-child(7n)]:border-r-0",
-                    !isCurrentMonth && "bg-muted/30",
-                    isWeekendDay && isCurrentMonth && "bg-muted/10"
-                  )}
-                >
-                  {/* Day Number */}
+                return (
                   <div
+                    key={day.toISOString()}
                     className={cn(
-                      "text-sm font-medium mb-1",
-                      !isCurrentMonth && "text-muted-foreground/50",
-                      isCurrentMonth && "text-foreground"
+                      "min-h-[120px] p-2 border-r border-b border-border last:border-r-0",
+                      "[&:nth-child(7n)]:border-r-0",
+                      !isCurrentMonth && "bg-muted/30",
+                      isWeekendDay && isCurrentMonth && "bg-muted/10"
                     )}
                   >
-                    {format(day, 'd')}
-                  </div>
-
-                  {/* Events/Units for the day */}
-                  {isCurrentMonth && !isWeekendDay && dayEvents.length > 0 && (
-                    <div className="space-y-1">
-                      {dayEvents.map((event) => (
-                        <div
-                          key={event.id}
-                          onClick={() => setSelectedEvent(event)}
-                          className={cn(
-                            "p-1.5 rounded text-xs cursor-pointer transition-all hover:shadow-soft hover:scale-[1.02] border",
-                            typeColors[event.type]
-                          )}
-                        >
-                          <p className="font-medium text-foreground truncate">{event.unit}</p>
-                          <p className="text-muted-foreground truncate">{event.title}</p>
-                        </div>
-                      ))}
+                    {/* Day Number */}
+                    <div
+                      className={cn(
+                        "text-sm font-medium mb-1",
+                        !isCurrentMonth && "text-muted-foreground/50",
+                        isCurrentMonth && "text-foreground"
+                      )}
+                    >
+                      {format(day, 'd')}
                     </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
+
+                    {/* Events/Units for the day */}
+                    {isCurrentMonth && !isWeekendDay && dayEvents.length > 0 && (
+                      <div className="space-y-1">
+                        {dayEvents.map((event) => (
+                          <div
+                            key={event.id}
+                            onClick={() => setSelectedEvent(event)}
+                            className={cn(
+                              "p-1.5 rounded text-xs cursor-pointer transition-all hover:shadow-soft hover:scale-[1.02] border",
+                              typeColors[event.type] || typeColors['inquiry-based']
+                            )}
+                          >
+                            <p className="font-medium text-foreground truncate">{event.unit}</p>
+                            <p className="text-muted-foreground truncate">{event.title}</p>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </CardContent>
       </Card>
 
@@ -325,7 +314,7 @@ const PacingCalendar = () => {
                 <span className="text-sm text-muted-foreground">Strategy Type:</span>
                 <Badge 
                   variant="outline" 
-                  className={cn("capitalize", typeColors[selectedEvent.type])}
+                  className={cn("capitalize", typeColors[selectedEvent.type] || typeColors['inquiry-based'])}
                 >
                   {selectedEvent.type.replace('-', ' ')}
                 </Badge>
