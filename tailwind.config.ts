@@ -108,6 +108,14 @@ export default {
           "0%": { backgroundPosition: "-200% 0" },
           "100%": { backgroundPosition: "200% 0" },
         },
+        "highlight-pulse": {
+          "0%, 100%": { boxShadow: "0 0 0 0 hsl(var(--gold) / 0.4)" },
+          "50%": { boxShadow: "0 0 0 8px hsl(var(--gold) / 0)" },
+        },
+        "scale-in": {
+          from: { transform: "scale(0.8)", opacity: "0" },
+          to: { transform: "scale(1)", opacity: "1" },
+        },
       },
       animation: {
         "accordion-down": "accordion-down 0.2s ease-out",
@@ -116,6 +124,8 @@ export default {
         "slide-up": "slide-up 0.5s ease-out",
         "slide-in-right": "slide-in-right 0.5s ease-out",
         shimmer: "shimmer 2s infinite linear",
+        "highlight-pulse": "highlight-pulse 0.6s ease-out 3",
+        "scale-in": "scale-in 0.2s ease-out",
       },
     },
   },
