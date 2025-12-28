@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { format } from 'date-fns';
-import { Calendar, Clock, Edit2, BookOpen, Users, Check } from 'lucide-react';
+import { Calendar, Clock, Edit2, BookOpen, Users, Check, Filter, Loader2 } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -14,8 +14,16 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { cn } from '@/lib/utils';
-import { generateActivitiesForEvent } from '@/lib/activityGenerator';
+import { useAvailableStrategies, useAssignStrategyToEvent } from '@/hooks/useEventStrategies';
+import { EngagementStrategy, EngagementType } from '@/types';
 
 export interface CalendarActivity {
   id: string;
@@ -81,6 +89,17 @@ const quartileOrder: Array<'struggling' | 'developing' | 'proficient' | 'advance
   'advanced',
 ];
 
+const activityTypes: { value: EngagementType | 'all'; label: string }[] = [
+  { value: 'all', label: 'All Types' },
+  { value: 'inquiry-based', label: 'Inquiry Based' },
+  { value: 'primary-sources', label: 'Primary Sources' },
+  { value: 'group-activity', label: 'Group Activity' },
+  { value: 'close-reading', label: 'Close Reading' },
+  { value: 'argumentative-writing', label: 'Argumentative Writing' },
+  { value: 'chronological-thinking', label: 'Chronological Thinking' },
+  { value: 'cross-disciplinary', label: 'Cross Disciplinary' },
+];
+
 export function ActivityDetailModal({
   event,
   open,
@@ -90,41 +109,64 @@ export function ActivityDetailModal({
   onSelectActivity,
 }: ActivityDetailModalProps) {
   const [selectedQuartile, setSelectedQuartile] = useState<'struggling' | 'developing' | 'proficient' | 'advanced'>('struggling');
-  const [selectedActivityId, setSelectedActivityId] = useState<string | null>(null);
+  const [selectedStrategyId, setSelectedStrategyId] = useState<string | null>(null);
+  const [typeFilter, setTypeFilter] = useState<EngagementType | 'all'>('all');
+
+  // Fetch strategies from database
+  const { data: strategies = [], isLoading: isLoadingStrategies } = useAvailableStrategies(
+    typeFilter === 'all' ? undefined : typeFilter
+  );
+
+  // Mutation to assign strategy to event
+  const assignStrategy = useAssignStrategyToEvent();
+
+  // Get current activity for selected quartile
+  const currentActivity = useMemo(() => {
+    if (!event) return null;
+    return event.activities.find((a) => a.quartile === selectedQuartile);
+  }, [event, selectedQuartile]);
+
+  // Filter out the current activity from the list
+  const availableStrategies = useMemo(() => {
+    return strategies.filter((s) => s.title !== currentActivity?.title);
+  }, [strategies, currentActivity]);
 
   if (!event) return null;
 
-  // Get current activity for selected quartile
-  const currentActivity = event.activities.find((a) => a.quartile === selectedQuartile);
-
-  // Generate alternative activities for the selected quartile
-  const generatedActivities = generateActivitiesForEvent(event.id, event.unit);
-  const alternativeActivities = generatedActivities.filter((a) => a.quartile === selectedQuartile);
-
   const handleQuartileChange = (quartile: string) => {
     setSelectedQuartile(quartile as typeof selectedQuartile);
-    setSelectedActivityId(null);
+    setSelectedStrategyId(null);
   };
 
-  const handleSelectActivity = () => {
-    if (selectedActivityId && onSelectActivity) {
-      const selected = alternativeActivities.find((_, idx) => `alt-${idx}` === selectedActivityId);
-      if (selected) {
-        const activityToSave: CalendarActivity = {
-          id: currentActivity?.id || '',
-          calendar_event_id: event.id,
-          quartile: selectedQuartile,
-          title: selected.title,
-          description: selected.description,
-          learning_styles: selected.learning_styles,
-          duration: selected.duration,
-          materials: selected.materials,
-          instructions: selected.instructions,
-        };
-        onSelectActivity(event.id, selectedQuartile, activityToSave);
-        setSelectedActivityId(null);
-      }
-    }
+  const handleSelectStrategy = () => {
+    if (!selectedStrategyId || !onSelectActivity) return;
+
+    const selectedStrategy = strategies.find((s) => s.id === selectedStrategyId);
+    if (!selectedStrategy) return;
+
+    // Create activity from strategy
+    const activityToSave: CalendarActivity = {
+      id: currentActivity?.id || '',
+      calendar_event_id: event.id,
+      quartile: selectedQuartile,
+      title: selectedStrategy.title,
+      description: selectedStrategy.description,
+      learning_styles: selectedStrategy.targetLearningStyles,
+      duration: selectedStrategy.duration,
+      materials: selectedStrategy.materials || [],
+      instructions: selectedStrategy.instructions,
+    };
+
+    // Assign strategy to event in the junction table
+    assignStrategy.mutate({
+      eventId: event.id,
+      strategyId: selectedStrategyId,
+      quartile: selectedQuartile,
+    });
+
+    // Also update the calendar activity
+    onSelectActivity(event.id, selectedQuartile, activityToSave);
+    setSelectedStrategyId(null);
   };
 
   return (
@@ -171,7 +213,6 @@ export function ActivityDetailModal({
           {quartileOrder.map((quartile) => {
             const config = quartileConfig[quartile];
             const activity = event.activities.find((a) => a.quartile === quartile);
-            const alternatives = generatedActivities.filter((a) => a.quartile === quartile);
 
             return (
               <TabsContent key={quartile} value={quartile} className="mt-4">
@@ -227,69 +268,112 @@ export function ActivityDetailModal({
                       </div>
                     )}
 
-                    {/* Alternative Activities Selection */}
-                    {onSelectActivity && alternatives.length > 0 && (
+                    {/* Strategy Selection from Database */}
+                    {onSelectActivity && (
                       <div className="space-y-3">
-                        <h5 className="text-sm font-medium text-muted-foreground">
-                          Choose a Different Activity:
-                        </h5>
-                        <RadioGroup
-                          value={selectedActivityId || ''}
-                          onValueChange={setSelectedActivityId}
-                          className="space-y-2"
-                        >
-                          {alternatives.map((alt, idx) => {
-                            const altId = `alt-${idx}`;
-                            const isCurrentActivity = activity && activity.title === alt.title;
-                            return (
-                              <div
-                                key={altId}
-                                className={cn(
-                                  "flex items-start space-x-3 p-3 rounded-lg border transition-all cursor-pointer",
-                                  selectedActivityId === altId
-                                    ? "border-primary bg-primary/5"
-                                    : "border-border hover:border-muted-foreground/50",
-                                  isCurrentActivity && "opacity-60"
-                                )}
-                                onClick={() => !isCurrentActivity && setSelectedActivityId(altId)}
-                              >
-                                <RadioGroupItem
-                                  value={altId}
-                                  id={altId}
-                                  disabled={isCurrentActivity}
-                                  className="mt-1"
-                                />
-                                <Label htmlFor={altId} className="flex-1 cursor-pointer">
-                                  <div className="flex items-center gap-2">
-                                    <span className="font-medium">{alt.title}</span>
-                                    {isCurrentActivity && (
-                                      <Badge variant="secondary" className="text-xs">
-                                        <Check className="h-3 w-3 mr-1" />
-                                        Current
-                                      </Badge>
-                                    )}
-                                  </div>
-                                  <p className="text-sm text-muted-foreground mt-1">
-                                    {alt.description}
-                                  </p>
-                                  <div className="flex gap-3 mt-2 text-xs text-muted-foreground">
-                                    <span>{alt.duration} min</span>
-                                    <span>{alt.learning_styles.join(', ')}</span>
-                                  </div>
-                                </Label>
-                              </div>
-                            );
-                          })}
-                        </RadioGroup>
+                        <div className="flex items-center justify-between">
+                          <h5 className="text-sm font-medium text-muted-foreground">
+                            Choose from Strategy Library:
+                          </h5>
+                          <Select
+                            value={typeFilter}
+                            onValueChange={(v) => setTypeFilter(v as EngagementType | 'all')}
+                          >
+                            <SelectTrigger className="w-[180px] h-8 text-xs">
+                              <Filter className="h-3 w-3 mr-1" />
+                              <SelectValue placeholder="Filter by type" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {activityTypes.map((type) => (
+                                <SelectItem key={type.value} value={type.value}>
+                                  {type.label}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
 
-                        {selectedActivityId && (
+                        {isLoadingStrategies ? (
+                          <div className="flex items-center justify-center py-8">
+                            <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                          </div>
+                        ) : availableStrategies.length === 0 ? (
+                          <div className="text-center py-6 text-muted-foreground border border-dashed rounded-lg">
+                            <p className="text-sm">No strategies found. Add strategies on the Strategies page.</p>
+                          </div>
+                        ) : (
+                          <RadioGroup
+                            value={selectedStrategyId || ''}
+                            onValueChange={setSelectedStrategyId}
+                            className="space-y-2"
+                          >
+                            {availableStrategies.map((strategy) => {
+                              const isCurrentActivity = activity && activity.title === strategy.title;
+                              return (
+                                <div
+                                  key={strategy.id}
+                                  className={cn(
+                                    "flex items-start space-x-3 p-3 rounded-lg border transition-all cursor-pointer",
+                                    selectedStrategyId === strategy.id
+                                      ? "border-primary bg-primary/5"
+                                      : "border-border hover:border-muted-foreground/50",
+                                    isCurrentActivity && "opacity-60"
+                                  )}
+                                  onClick={() => !isCurrentActivity && setSelectedStrategyId(strategy.id)}
+                                >
+                                  <RadioGroupItem
+                                    value={strategy.id}
+                                    id={strategy.id}
+                                    disabled={isCurrentActivity}
+                                    className="mt-1"
+                                  />
+                                  <Label htmlFor={strategy.id} className="flex-1 cursor-pointer">
+                                    <div className="flex items-center gap-2">
+                                      <span className="text-lg">{strategy.icon}</span>
+                                      <span className="font-medium">{strategy.title}</span>
+                                      {isCurrentActivity && (
+                                        <Badge variant="secondary" className="text-xs">
+                                          <Check className="h-3 w-3 mr-1" />
+                                          Current
+                                        </Badge>
+                                      )}
+                                      <Badge variant="outline" className="text-xs capitalize">
+                                        {strategy.type.replace('-', ' ')}
+                                      </Badge>
+                                    </div>
+                                    <p className="text-sm text-muted-foreground mt-1 line-clamp-2">
+                                      {strategy.description}
+                                    </p>
+                                    <div className="flex gap-3 mt-2 text-xs text-muted-foreground">
+                                      <span className="flex items-center gap-1">
+                                        <Clock className="h-3 w-3" />
+                                        {strategy.duration} min
+                                      </span>
+                                      <span>{strategy.targetLearningStyles.join(', ')}</span>
+                                      {strategy.gamificationPoints && strategy.gamificationPoints > 0 && (
+                                        <span className="text-gold">⭐ {strategy.gamificationPoints} pts</span>
+                                      )}
+                                    </div>
+                                  </Label>
+                                </div>
+                              );
+                            })}
+                          </RadioGroup>
+                        )}
+
+                        {selectedStrategyId && (
                           <Button
-                            onClick={handleSelectActivity}
+                            onClick={handleSelectStrategy}
                             className="w-full"
                             variant="gold"
+                            disabled={assignStrategy.isPending}
                           >
-                            <Check className="h-4 w-4 mr-2" />
-                            Assign Selected Activity
+                            {assignStrategy.isPending ? (
+                              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                            ) : (
+                              <Check className="h-4 w-4 mr-2" />
+                            )}
+                            Assign Selected Strategy
                           </Button>
                         )}
                       </div>

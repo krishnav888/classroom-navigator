@@ -184,16 +184,19 @@ export type Database = {
         Row: {
           event_id: string
           id: string
+          quartile: string
           strategy_id: string
         }
         Insert: {
           event_id: string
           id?: string
+          quartile?: string
           strategy_id: string
         }
         Update: {
           event_id?: string
           id?: string
+          quartile?: string
           strategy_id?: string
         }
         Relationships: [
