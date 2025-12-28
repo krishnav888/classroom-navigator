@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { MainLayout } from '@/components/layout/MainLayout';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -60,7 +60,7 @@ interface CalendarEvent {
 
 const PacingCalendar = () => {
   const [currentMonth, setCurrentMonth] = useState(new Date(2025, 11, 1)); // December 2025
-  const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(null);
+  const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
   const [isAddLessonOpen, setIsAddLessonOpen] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [isActivityModalOpen, setIsActivityModalOpen] = useState(false);
@@ -110,6 +110,12 @@ const PacingCalendar = () => {
       }));
     },
   });
+
+  // Derive selectedEvent from the latest query data to avoid stale state
+  const selectedEvent = useMemo(() => {
+    if (!selectedEventId) return null;
+    return calendarEvents.find(e => e.id === selectedEventId) ?? null;
+  }, [calendarEvents, selectedEventId]);
 
   // Mutation for creating new lessons with activities
   const createLessonMutation = useMutation({
@@ -236,7 +242,7 @@ const PacingCalendar = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['pacing-calendar-events'] });
       toast.success('Lesson deleted from calendar');
-      setSelectedEvent(null);
+      setSelectedEventId(null);
       setIsDeleteDialogOpen(false);
       setIsActivityModalOpen(false);
     },
@@ -258,7 +264,7 @@ const PacingCalendar = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['pacing-calendar-events'] });
       toast.success('All lessons for this unit deleted from calendar');
-      setSelectedEvent(null);
+      setSelectedEventId(null);
       setIsDeleteDialogOpen(false);
       setIsActivityModalOpen(false);
     },
@@ -280,7 +286,7 @@ const PacingCalendar = () => {
   };
 
   const handleEventClick = (event: CalendarEvent) => {
-    setSelectedEvent(event);
+    setSelectedEventId(event.id);
     setIsActivityModalOpen(true);
   };
 
