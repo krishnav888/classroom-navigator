@@ -52,7 +52,7 @@ interface ActivityDetailModalProps {
   onOpenChange: (open: boolean) => void;
   onEditActivity: (activity: CalendarActivity) => void;
   onDeleteEvent: () => void;
-  onSelectActivity?: (eventId: string, quartile: string, activity: Omit<CalendarActivity, 'id'>) => void;
+  onSelectActivity?: (eventId: string, quartile: string, activity: Omit<CalendarActivity, 'id'>) => Promise<void>;
 }
 
 const quartileConfig = {
@@ -111,6 +111,7 @@ export function ActivityDetailModal({
   const [selectedQuartile, setSelectedQuartile] = useState<'struggling' | 'developing' | 'proficient' | 'advanced'>('struggling');
   const [selectedStrategyId, setSelectedStrategyId] = useState<string | null>(null);
   const [typeFilter, setTypeFilter] = useState<EngagementType | 'all'>('all');
+  const [isSavingActivity, setIsSavingActivity] = useState(false);
 
   // Fetch strategies from database
   const { data: strategies = [], isLoading: isLoadingStrategies } = useAvailableStrategies(
@@ -138,7 +139,7 @@ export function ActivityDetailModal({
     setSelectedStrategyId(null);
   };
 
-  const handleSelectStrategy = () => {
+  const handleSelectStrategy = async () => {
     if (!selectedStrategyId || !onSelectActivity) return;
 
     const selectedStrategy = strategies.find((s) => s.id === selectedStrategyId);
@@ -156,16 +157,21 @@ export function ActivityDetailModal({
       instructions: selectedStrategy.instructions,
     };
 
-    // Assign strategy to event in the junction table
-    assignStrategy.mutate({
-      eventId: event.id,
-      strategyId: selectedStrategyId,
-      quartile: selectedQuartile,
-    });
+    setIsSavingActivity(true);
+    try {
+      // Assign strategy to event in the junction table
+      assignStrategy.mutate({
+        eventId: event.id,
+        strategyId: selectedStrategyId,
+        quartile: selectedQuartile,
+      });
 
-    // Also update the calendar activity
-    onSelectActivity(event.id, selectedQuartile, activityToSave);
-    setSelectedStrategyId(null);
+      // Also update the calendar activity - await to ensure UI updates after save
+      await onSelectActivity(event.id, selectedQuartile, activityToSave);
+      setSelectedStrategyId(null);
+    } finally {
+      setIsSavingActivity(false);
+    }
   };
 
   return (
@@ -365,9 +371,9 @@ export function ActivityDetailModal({
                             onClick={handleSelectStrategy}
                             className="w-full"
                             variant="gold"
-                            disabled={assignStrategy.isPending}
+                            disabled={assignStrategy.isPending || isSavingActivity}
                           >
-                            {assignStrategy.isPending ? (
+                            {(assignStrategy.isPending || isSavingActivity) ? (
                               <Loader2 className="h-4 w-4 mr-2 animate-spin" />
                             ) : (
                               <Check className="h-4 w-4 mr-2" />
