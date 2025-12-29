@@ -37,6 +37,7 @@ import { CaliforniaStandard } from '@/data/californiaStandards';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { generateActivitiesForEvent } from '@/lib/activityGenerator';
+import { useIsMobile } from '@/hooks/use-mobile';
 
 const weekDays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const weekDaysMobile = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
@@ -60,7 +61,9 @@ interface CalendarEvent {
 }
 
 const PacingCalendar = () => {
+  const isMobile = useIsMobile();
   const [currentMonth, setCurrentMonth] = useState(new Date(2025, 11, 1)); // December 2025
+  const [currentWeekStart, setCurrentWeekStart] = useState(() => startOfWeek(new Date(2025, 11, 1)));
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
   const [isAddLessonOpen, setIsAddLessonOpen] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
@@ -312,6 +315,15 @@ const PacingCalendar = () => {
 
   const calendarDays = eachDayOfInterval({ start: calendarStart, end: calendarEnd });
 
+  // Week navigation for mobile
+  const goToPreviousWeek = () => setCurrentWeekStart(prev => addDays(prev, -7));
+  const goToNextWeek = () => setCurrentWeekStart(prev => addDays(prev, 7));
+  
+  const weekDaysArray = eachDayOfInterval({ 
+    start: currentWeekStart, 
+    end: addDays(currentWeekStart, 6) 
+  });
+
   const getEventsForDay = (day: Date) => {
     return calendarEvents.filter((event) => isSameDay(event.date, day));
   };
@@ -363,30 +375,30 @@ const PacingCalendar = () => {
         </CardContent>
       </Card>
 
-      {/* Month Navigation */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 mb-4 sm:mb-6">
-        <div className="flex items-center gap-2 sm:gap-3">
+      {/* Month Navigation - Desktop */}
+      <div className="hidden sm:flex items-center justify-between gap-3 mb-6">
+        <div className="flex items-center gap-3">
           <Button 
             variant="parchment" 
             size="icon" 
-            className="h-8 w-8 sm:h-10 sm:w-10"
+            className="h-10 w-10"
             onClick={() => setCurrentMonth(addMonths(currentMonth, -1))}
           >
             <ChevronLeft className="h-4 w-4" />
           </Button>
-          <h2 className="font-serif text-base sm:text-lg font-bold min-w-[140px] sm:min-w-[180px] text-center">
+          <h2 className="font-serif text-lg font-bold min-w-[180px] text-center">
             {format(currentMonth, 'MMMM yyyy')}
           </h2>
           <Button 
             variant="parchment" 
             size="icon" 
-            className="h-8 w-8 sm:h-10 sm:w-10"
+            className="h-10 w-10"
             onClick={() => setCurrentMonth(addMonths(currentMonth, 1))}
           >
             <ChevronRight className="h-4 w-4" />
           </Button>
         </div>
-        <Button variant="gold" size="sm" className="w-full sm:w-auto" onClick={() => setIsAddLessonOpen(true)} disabled={createLessonMutation.isPending}>
+        <Button variant="gold" size="sm" onClick={() => setIsAddLessonOpen(true)} disabled={createLessonMutation.isPending}>
           {createLessonMutation.isPending ? (
             <Loader2 className="h-4 w-4 mr-2 animate-spin" />
           ) : (
@@ -396,18 +408,135 @@ const PacingCalendar = () => {
         </Button>
       </div>
 
-      {/* Monthly Calendar Grid */}
-      <Card variant="parchment" className="overflow-hidden">
+      {/* Week Navigation - Mobile */}
+      <div className="sm:hidden mb-4">
+        <div className="flex items-center justify-between mb-3">
+          <Button 
+            variant="parchment" 
+            size="icon" 
+            className="h-8 w-8"
+            onClick={goToPreviousWeek}
+          >
+            <ChevronLeft className="h-4 w-4" />
+          </Button>
+          <h2 className="font-serif text-sm font-bold text-center">
+            {format(currentWeekStart, 'MMM d')} - {format(addDays(currentWeekStart, 6), 'MMM d, yyyy')}
+          </h2>
+          <Button 
+            variant="parchment" 
+            size="icon" 
+            className="h-8 w-8"
+            onClick={goToNextWeek}
+          >
+            <ChevronRight className="h-4 w-4" />
+          </Button>
+        </div>
+        <Button variant="gold" size="sm" className="w-full" onClick={() => setIsAddLessonOpen(true)} disabled={createLessonMutation.isPending}>
+          {createLessonMutation.isPending ? (
+            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+          ) : (
+            <Plus className="h-4 w-4 mr-2" />
+          )}
+          Add Lesson
+        </Button>
+      </div>
+
+      {/* Mobile Weekly View */}
+      <div className="sm:hidden space-y-2">
+        {isLoading ? (
+          <div className="flex items-center justify-center py-10">
+            <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+          </div>
+        ) : (
+          weekDaysArray.map((day) => {
+            const dayEvents = getEventsForDay(day);
+            const isWeekendDay = isWeekend(day);
+            const isToday = isSameDay(day, new Date());
+
+            return (
+              <Card 
+                key={day.toISOString()} 
+                variant="parchment" 
+                className={cn(
+                  "p-3",
+                  isWeekendDay && "opacity-60",
+                  isToday && "ring-2 ring-gold"
+                )}
+              >
+                <div className="flex items-center justify-between mb-2">
+                  <div className="flex items-center gap-2">
+                    <span className={cn(
+                      "font-medium text-sm",
+                      isToday && "text-gold"
+                    )}>
+                      {format(day, 'EEE')}
+                    </span>
+                    <span className={cn(
+                      "text-lg font-bold",
+                      isToday && "text-gold"
+                    )}>
+                      {format(day, 'd')}
+                    </span>
+                  </div>
+                  {isWeekendDay && (
+                    <span className="text-xs text-muted-foreground">Weekend</span>
+                  )}
+                </div>
+
+                {!isWeekendDay && dayEvents.length > 0 ? (
+                  <div className="space-y-2">
+                    {dayEvents.map((event) => (
+                      <div
+                        key={event.id}
+                        onClick={() => handleEventClick(event)}
+                        className={cn(
+                          "p-2 rounded-lg cursor-pointer transition-all hover:shadow-soft border",
+                          typeColors[event.type] || typeColors['inquiry-based']
+                        )}
+                      >
+                        <p className="font-medium text-sm text-foreground truncate">{event.unit}</p>
+                        <div className="flex items-center gap-2 mt-1.5">
+                          <span className="text-xs text-muted-foreground">Activities:</span>
+                          <div className="flex gap-1">
+                            {quartileOrder.map((quartile) => {
+                              const hasActivity = event.activities.some(a => a.quartile === quartile);
+                              const config = quartileConfig[quartile];
+                              return (
+                                <div
+                                  key={quartile}
+                                  className={cn(
+                                    "w-3 h-3 rounded-full",
+                                    hasActivity ? config.dotColor : "bg-muted"
+                                  )}
+                                  title={config.label}
+                                />
+                              );
+                            })}
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : !isWeekendDay ? (
+                  <p className="text-sm text-muted-foreground">No lessons scheduled</p>
+                ) : null}
+              </Card>
+            );
+          })
+        )}
+      </div>
+
+      {/* Desktop Monthly Calendar Grid */}
+      <Card variant="parchment" className="overflow-hidden hidden sm:block">
         <CardContent className="p-0">
           {/* Weekday Headers */}
           <div className="grid grid-cols-7 border-b border-border">
-            {weekDays.map((day, index) => (
+            {weekDays.map((day) => (
               <div
                 key={day}
-                className="py-2 sm:py-3 text-center text-xs sm:text-sm font-medium text-muted-foreground border-r border-border last:border-r-0"
+                className="py-3 text-center text-sm font-medium text-muted-foreground border-r border-border last:border-r-0"
               >
-                <span className="hidden sm:inline">{day}</span>
-                <span className="sm:hidden">{weekDaysMobile[index]}</span>
+                {day}
               </div>
             ))}
           </div>
@@ -420,7 +549,7 @@ const PacingCalendar = () => {
           ) : (
             /* Calendar Days Grid */
             <div className="grid grid-cols-7">
-              {calendarDays.map((day, index) => {
+              {calendarDays.map((day) => {
                 const dayEvents = getEventsForDay(day);
                 const isCurrentMonth = isSameMonth(day, currentMonth);
                 const isWeekendDay = isWeekend(day);
@@ -429,7 +558,7 @@ const PacingCalendar = () => {
                   <div
                     key={day.toISOString()}
                     className={cn(
-                      "min-h-[60px] sm:min-h-[120px] p-1 sm:p-2 border-r border-b border-border last:border-r-0",
+                      "min-h-[120px] p-2 border-r border-b border-border last:border-r-0",
                       "[&:nth-child(7n)]:border-r-0",
                       !isCurrentMonth && "bg-muted/30",
                       isWeekendDay && isCurrentMonth && "bg-muted/10"
@@ -438,7 +567,7 @@ const PacingCalendar = () => {
                     {/* Day Number */}
                     <div
                       className={cn(
-                        "text-xs sm:text-sm font-medium mb-0.5 sm:mb-1",
+                        "text-sm font-medium mb-1",
                         !isCurrentMonth && "text-muted-foreground/50",
                         isCurrentMonth && "text-foreground"
                       )}
@@ -448,20 +577,19 @@ const PacingCalendar = () => {
 
                     {/* Events/Units for the day */}
                     {isCurrentMonth && !isWeekendDay && dayEvents.length > 0 && (
-                      <div className="space-y-0.5 sm:space-y-1">
+                      <div className="space-y-1">
                         {dayEvents.map((event) => (
                           <div
                             key={event.id}
                             onClick={() => handleEventClick(event)}
                             className={cn(
-                              "p-0.5 sm:p-1.5 rounded text-[10px] sm:text-xs cursor-pointer transition-all hover:shadow-soft hover:scale-[1.02] border",
+                              "p-1.5 rounded text-xs cursor-pointer transition-all hover:shadow-soft hover:scale-[1.02] border",
                               typeColors[event.type] || typeColors['inquiry-based']
                             )}
                           >
-                            {/* Hide text on mobile, show dot indicator instead */}
-                            <p className="font-medium text-foreground truncate hidden sm:block">{event.unit}</p>
+                            <p className="font-medium text-foreground truncate">{event.unit}</p>
                             {/* Activity Indicators */}
-                            <div className="flex gap-0.5 sm:gap-1 sm:mt-1 justify-center sm:justify-start">
+                            <div className="flex gap-1 mt-1">
                               {quartileOrder.map((quartile) => {
                                 const hasActivity = event.activities.some(a => a.quartile === quartile);
                                 const config = quartileConfig[quartile];
@@ -469,7 +597,7 @@ const PacingCalendar = () => {
                                   <div
                                     key={quartile}
                                     className={cn(
-                                      "w-1.5 h-1.5 sm:w-2.5 sm:h-2.5 rounded-full",
+                                      "w-2.5 h-2.5 rounded-full",
                                       hasActivity ? config.dotColor : "bg-muted"
                                     )}
                                     title={config.label}
