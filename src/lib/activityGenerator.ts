@@ -96,22 +96,28 @@ export function generateActivitiesForEvent(
     'advanced',
   ];
 
-  return quartiles.map((quartile) => {
-    const template = activityTemplates[quartile];
-    const prefix = template.prefixes[Math.floor(Math.random() * template.prefixes.length)];
-    const type = template.types[Math.floor(Math.random() * template.types.length)];
-    const duration =
-      Math.floor(Math.random() * (template.durationRange[1] - template.durationRange[0])) +
-      template.durationRange[0];
+  // Generate ONE base activity using the 'developing' template as default
+  const baseTemplate = activityTemplates.developing;
+  const prefix = baseTemplate.prefixes[Math.floor(Math.random() * baseTemplate.prefixes.length)];
+  const type = baseTemplate.types[Math.floor(Math.random() * baseTemplate.types.length)];
+  const duration =
+    Math.floor(Math.random() * (baseTemplate.durationRange[1] - baseTemplate.durationRange[0])) +
+    baseTemplate.durationRange[0];
 
-    return {
-      quartile,
-      title: `${prefix} ${type}`,
-      description: `A ${template.instructionStyle} activity designed for ${quartile} learners exploring ${topic}`,
-      learning_styles: template.learningStyles,
-      duration,
-      materials: generateMaterials(quartile),
-      instructions: generateInstructions(quartile, topic),
-    };
-  });
+  const baseTitle = `${prefix} ${type}`;
+  const baseDescription = `A ${baseTemplate.instructionStyle} activity exploring ${topic}`;
+  const baseLearningStyles = baseTemplate.learningStyles;
+  const baseMaterials = generateMaterials('developing');
+  const baseInstructions = generateInstructions('developing', topic);
+
+  // Apply the SAME activity to all 4 quartiles
+  return quartiles.map((quartile) => ({
+    quartile,
+    title: baseTitle,
+    description: baseDescription,
+    learning_styles: baseLearningStyles,
+    duration,
+    materials: baseMaterials,
+    instructions: baseInstructions,
+  }));
 }
