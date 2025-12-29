@@ -175,7 +175,7 @@ serve(async (req) => {
       const { error: upsertError } = await supabase
         .from('cra_standard_units')
         .upsert(standardsToUpsert, { 
-          onConflict: 'standard_id,state',
+          onConflict: 'standard_id',
           ignoreDuplicates: false 
         });
 
