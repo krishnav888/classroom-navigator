@@ -39,6 +39,7 @@ import { toast } from 'sonner';
 import { generateActivitiesForEvent } from '@/lib/activityGenerator';
 
 const weekDays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const weekDaysMobile = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 
 const typeColors: Record<string, string> = {
   'inquiry-based': 'bg-gold/20 border-gold/40 text-gold',
@@ -341,8 +342,8 @@ const PacingCalendar = () => {
       title="Pacing Calendar" 
       subtitle="Plan and organize your monthly lessons with engagement strategies"
     >
-      {/* Calendar Integration Banner */}
-      <Card variant="strategy" className="mb-6 border-gold/50">
+      {/* Calendar Integration Banner - Hidden on mobile */}
+      <Card variant="strategy" className="mb-6 border-gold/50 hidden sm:block">
         <CardContent className="p-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="p-2 rounded-lg bg-gold/10">
@@ -363,27 +364,29 @@ const PacingCalendar = () => {
       </Card>
 
       {/* Month Navigation */}
-      <div className="flex items-center justify-between mb-6">
-        <div className="flex items-center gap-3">
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 mb-4 sm:mb-6">
+        <div className="flex items-center gap-2 sm:gap-3">
           <Button 
             variant="parchment" 
             size="icon" 
+            className="h-8 w-8 sm:h-10 sm:w-10"
             onClick={() => setCurrentMonth(addMonths(currentMonth, -1))}
           >
             <ChevronLeft className="h-4 w-4" />
           </Button>
-          <h2 className="font-serif text-lg font-bold min-w-[180px] text-center">
+          <h2 className="font-serif text-base sm:text-lg font-bold min-w-[140px] sm:min-w-[180px] text-center">
             {format(currentMonth, 'MMMM yyyy')}
           </h2>
           <Button 
             variant="parchment" 
             size="icon" 
+            className="h-8 w-8 sm:h-10 sm:w-10"
             onClick={() => setCurrentMonth(addMonths(currentMonth, 1))}
           >
             <ChevronRight className="h-4 w-4" />
           </Button>
         </div>
-        <Button variant="gold" onClick={() => setIsAddLessonOpen(true)} disabled={createLessonMutation.isPending}>
+        <Button variant="gold" size="sm" className="w-full sm:w-auto" onClick={() => setIsAddLessonOpen(true)} disabled={createLessonMutation.isPending}>
           {createLessonMutation.isPending ? (
             <Loader2 className="h-4 w-4 mr-2 animate-spin" />
           ) : (
@@ -398,12 +401,13 @@ const PacingCalendar = () => {
         <CardContent className="p-0">
           {/* Weekday Headers */}
           <div className="grid grid-cols-7 border-b border-border">
-            {weekDays.map((day) => (
+            {weekDays.map((day, index) => (
               <div
                 key={day}
-                className="py-3 text-center text-sm font-medium text-muted-foreground border-r border-border last:border-r-0"
+                className="py-2 sm:py-3 text-center text-xs sm:text-sm font-medium text-muted-foreground border-r border-border last:border-r-0"
               >
-                {day}
+                <span className="hidden sm:inline">{day}</span>
+                <span className="sm:hidden">{weekDaysMobile[index]}</span>
               </div>
             ))}
           </div>
@@ -425,7 +429,7 @@ const PacingCalendar = () => {
                   <div
                     key={day.toISOString()}
                     className={cn(
-                      "min-h-[120px] p-2 border-r border-b border-border last:border-r-0",
+                      "min-h-[60px] sm:min-h-[120px] p-1 sm:p-2 border-r border-b border-border last:border-r-0",
                       "[&:nth-child(7n)]:border-r-0",
                       !isCurrentMonth && "bg-muted/30",
                       isWeekendDay && isCurrentMonth && "bg-muted/10"
@@ -434,7 +438,7 @@ const PacingCalendar = () => {
                     {/* Day Number */}
                     <div
                       className={cn(
-                        "text-sm font-medium mb-1",
+                        "text-xs sm:text-sm font-medium mb-0.5 sm:mb-1",
                         !isCurrentMonth && "text-muted-foreground/50",
                         isCurrentMonth && "text-foreground"
                       )}
@@ -444,36 +448,35 @@ const PacingCalendar = () => {
 
                     {/* Events/Units for the day */}
                     {isCurrentMonth && !isWeekendDay && dayEvents.length > 0 && (
-                      <div className="space-y-1">
+                      <div className="space-y-0.5 sm:space-y-1">
                         {dayEvents.map((event) => (
                           <div
                             key={event.id}
                             onClick={() => handleEventClick(event)}
                             className={cn(
-                              "p-1.5 rounded text-xs cursor-pointer transition-all hover:shadow-soft hover:scale-[1.02] border",
+                              "p-0.5 sm:p-1.5 rounded text-[10px] sm:text-xs cursor-pointer transition-all hover:shadow-soft hover:scale-[1.02] border",
                               typeColors[event.type] || typeColors['inquiry-based']
                             )}
                           >
-                            <p className="font-medium text-foreground truncate">{event.unit}</p>
+                            {/* Hide text on mobile, show dot indicator instead */}
+                            <p className="font-medium text-foreground truncate hidden sm:block">{event.unit}</p>
                             {/* Activity Indicators */}
-                            {event.activities.length > 0 && (
-                              <div className="flex gap-1 mt-1">
-                                {quartileOrder.map((quartile) => {
-                                  const hasActivity = event.activities.some(a => a.quartile === quartile);
-                                  const config = quartileConfig[quartile];
-                                  return (
-                                    <div
-                                      key={quartile}
-                                      className={cn(
-                                        "w-2.5 h-2.5 rounded-full",
-                                        hasActivity ? config.dotColor : "bg-muted"
-                                      )}
-                                      title={config.label}
-                                    />
-                                  );
-                                })}
-                              </div>
-                            )}
+                            <div className="flex gap-0.5 sm:gap-1 sm:mt-1 justify-center sm:justify-start">
+                              {quartileOrder.map((quartile) => {
+                                const hasActivity = event.activities.some(a => a.quartile === quartile);
+                                const config = quartileConfig[quartile];
+                                return (
+                                  <div
+                                    key={quartile}
+                                    className={cn(
+                                      "w-1.5 h-1.5 sm:w-2.5 sm:h-2.5 rounded-full",
+                                      hasActivity ? config.dotColor : "bg-muted"
+                                    )}
+                                    title={config.label}
+                                  />
+                                );
+                              })}
+                            </div>
                           </div>
                         ))}
                       </div>
@@ -492,7 +495,7 @@ const PacingCalendar = () => {
           <CardTitle className="text-lg">Personalized Plans for Struggling Students</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="grid gap-4 md:grid-cols-3">
+          <div className="grid gap-3 sm:gap-4 grid-cols-1 sm:grid-cols-2 md:grid-cols-3">
             {[
               { name: 'Marcus Johnson', strategy: 'Living Timeline', style: 'Kinesthetic', note: 'Responds to movement activities' },
               { name: 'Olivia Davis', strategy: 'Artifact Analysis', style: 'Visual + Kinesthetic', note: 'Needs scaffolded activities' },
